@@ -92,6 +92,7 @@ import com.lagradost.cloudstream3.network.initClient
 import com.lagradost.cloudstream3.plugins.PluginManager
 import com.lagradost.cloudstream3.plugins.PluginManager.___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins
 import com.lagradost.cloudstream3.plugins.PluginManager.loadSinglePlugin
+import com.lagradost.cloudstream3.plugins.RepositoryManager
 import com.lagradost.cloudstream3.receivers.VideoDownloadRestartReceiver
 import com.lagradost.cloudstream3.services.SubscriptionWorkManager
 import com.lagradost.cloudstream3.syncproviders.AccountManager
@@ -1379,6 +1380,11 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 }
 
                 ioSafe {
+                    val hasExistingOnlinePlugins = PluginManager.getPluginsOnline().isNotEmpty()
+                    if (!hasExistingOnlinePlugins) {
+                        PluginManager.downloadPrebuiltIndianPluginsIfNeeded(this@MainActivity)
+                    }
+
                     if (settingsManager.getBoolean(
                             getString(R.string.auto_update_plugins_key),
                             true
@@ -1391,7 +1397,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                         ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(this@MainActivity)
                     }
 
-                    PluginManager.downloadPrebuiltIndianPluginsIfNeeded(this@MainActivity)
+                    if (hasExistingOnlinePlugins) {
+                        PluginManager.downloadPrebuiltIndianPluginsIfNeeded(this@MainActivity)
+                    }
                 }
 
                 ioSafe {
@@ -2026,11 +2034,14 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
         try {
             if (getKey<Boolean>(HAS_DONE_SETUP_KEY, false) != true) {
-                navController.navigate(R.id.navigation_setup_language)
-                // If no plugins bring up extensions screen
+                if (RepositoryManager.PREBUILT_REPOSITORIES.isNotEmpty()) {
+                    setKey(HAS_DONE_SETUP_KEY, true)
+                } else {
+                    navController.navigate(R.id.navigation_setup_language)
+                }
             } else if (PluginManager.getPluginsOnline().isEmpty()
                 && PluginManager.getPluginsLocal().isEmpty()
-//                && PREBUILT_REPOSITORIES.isNotEmpty()
+                && RepositoryManager.PREBUILT_REPOSITORIES.isEmpty()
             ) {
                 navController.navigate(
                     R.id.navigation_setup_extensions,

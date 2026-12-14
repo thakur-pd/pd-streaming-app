@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.ui.home
 
+import android.content.Context
 import android.os.Build
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -436,11 +437,16 @@ class HomeViewModel : ViewModel() {
     }
 
     private fun afterPluginsLoaded(forceReload: Boolean) {
-        loadAndCancel(DataStoreHelper.currentHomePage, forceReload)
+        val current = DataStoreHelper.currentHomePage
+        val shouldForce = forceReload || current.isNullOrBlank() ||
+            current == noneApi.name || _apiName.value == null || _apiName.value == noneApi.name
+        loadAndCancel(current, shouldForce)
     }
 
     private fun afterMainPluginsLoaded(unused: Boolean = false) {
-        loadAndCancel(DataStoreHelper.currentHomePage, false)
+        val current = DataStoreHelper.currentHomePage
+        val shouldForce = current.isNullOrBlank() || current == noneApi.name
+        loadAndCancel(current, shouldForce)
     }
 
     private fun reloadHome(unused: Boolean = false) {
@@ -497,6 +503,31 @@ class HomeViewModel : ViewModel() {
         loadResult(load.response.url, load.response.apiName, load.response.name, load.action)
     }
 
+    private fun pickDefaultHomepageApi(ctx: Context?): MainAPI? {
+        val valid = ctx?.filterProviderByPreferredMedia(hasHomePageIsRequired = true)
+            ?.filter { it.hasMainPage } ?: return null
+        if (valid.isEmpty()) return null
+        val preferredOrder = listOf(
+            "CineStream",
+            "Bollyflix",
+            "AllMovieLand",
+            "4KHDHub",
+            "MoviesDrive",
+            "Moviesmod",
+            "VegaMovies",
+            "HDHub4u"
+        )
+        for (preferred in preferredOrder) {
+            valid.firstOrNull {
+                it.name.replace(" ", "").equals(preferred, ignoreCase = true) ||
+                    it.name.contains(preferred, ignoreCase = true)
+            }?.let { return it }
+        }
+        return valid.firstOrNull {
+            it.lang.equals("hi", ignoreCase = true) || it.lang.equals("en", ignoreCase = true)
+        } ?: valid.first()
+    }
+
     // only save the key if it is from UI, as we don't want internal functions changing the setting
     fun loadAndCancel(
         preferredApiName: String?,
@@ -516,36 +547,41 @@ class HomeViewModel : ViewModel() {
                 return@ioSafe
             }
 
-            val api = getApiFromNameNull(preferredApiName)
-            if (preferredApiName == noneApi.name) {
-                // just set to random
-                if (fromUI) DataStoreHelper.currentHomePage = noneApi.name
-                loadAndCancel(noneApi)
-            } else if (preferredApiName == randomApi.name) {
+            if (preferredApiName == randomApi.name) {
                 // randomize the api, if none exist like if not loaded or not installed
-                // then use nothing
+                // then keep loading while plugins download
                 val validAPIs = context?.filterProviderByPreferredMedia()
                 if (validAPIs.isNullOrEmpty()) {
-                    loadAndCancel(noneApi)
+                    if (!PluginManager.loadedOnlinePlugins || PluginManager.isSeedingPrebuiltPlugins) {
+                        _page.postValue(Resource.Loading())
+                    } else {
+                        loadAndCancel(noneApi)
+                    }
                 } else {
                     val apiRandom = validAPIs.random()
                     loadAndCancel(apiRandom)
                     if (fromUI) DataStoreHelper.currentHomePage = apiRandom.name
                 }
-            } else if (api == null) {
-                // API is not found aka not loaded or removed, post the loading
-                // progress if waiting for plugins, otherwise nothing
-                if (PluginManager.loadedOnlinePlugins || PluginManager.isSafeMode()) {
-                    loadAndCancel(noneApi)
-                } else {
-                    _page.postValue(Resource.Loading())
-                    if (preferredApiName != null)
-                        _apiName.postValue(preferredApiName)
-                }
             } else {
-                // if the api is found, then set it to it and save key
-                if (fromUI) DataStoreHelper.currentHomePage = api.name
-                loadAndCancel(api)
+                val requestedName = preferredApiName?.takeIf { it.isNotBlank() && it != noneApi.name }
+                val api = requestedName?.let { getApiFromNameNull(it) }
+                if (api != null) {
+                    if (fromUI) DataStoreHelper.currentHomePage = api.name
+                    loadAndCancel(api)
+                } else {
+                    val fallbackApi = pickDefaultHomepageApi(context)
+                    if (fallbackApi != null) {
+                        DataStoreHelper.currentHomePage = fallbackApi.name
+                        loadAndCancel(fallbackApi)
+                    } else if (!PluginManager.loadedOnlinePlugins || PluginManager.isSeedingPrebuiltPlugins) {
+                        _page.postValue(Resource.Loading())
+                        if (requestedName != null) {
+                            _apiName.postValue(requestedName)
+                        }
+                    } else {
+                        loadAndCancel(noneApi)
+                    }
+                }
             }
             reloadAccount()
         }

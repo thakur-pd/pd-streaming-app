@@ -32,6 +32,7 @@ import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainAPI.Companion.settingsForProvider
 import com.lagradost.cloudstream3.MainActivity.Companion.afterPluginsLoadedEvent
 import com.lagradost.cloudstream3.MainActivity.Companion.lastError
+import com.lagradost.cloudstream3.MainActivity.Companion.reloadHomeEvent
 import com.lagradost.cloudstream3.PROVIDER_STATUS_DOWN
 import com.lagradost.cloudstream3.PROVIDER_STATUS_OK
 import com.lagradost.cloudstream3.R
@@ -208,6 +209,10 @@ object PluginManager {
         private set
 
     var loadedOnlinePlugins = false
+        private set
+
+    @Volatile
+    var isSeedingPrebuiltPlugins = false
         private set
 
     private suspend fun maybeLoadPlugin(context: Context, file: File) {
@@ -462,90 +467,155 @@ object PluginManager {
         return lang in PD_PREFERRED_PLUGIN_LANGUAGES
     }
 
+    private val PD_STARTER_PRIORITY = listOf(
+        "cinestream",
+        "bollyflix",
+        "allmovieland",
+        "4khdhub",
+        "moviesdrive",
+        "vegamovies",
+        "moviesmod",
+        "hdhub4u",
+        "desicinemas",
+        "plavio"
+    )
+
+    private suspend fun installOrLoadOnlinePlugin(
+        activity: Activity,
+        onlineData: PluginWrapper,
+        semaphore: Semaphore
+    ): Boolean {
+        val sitePlugin = onlineData.plugin
+        if (sitePlugin.url.isBlank()) return false
+        val targetFile = getPluginPath(
+            activity,
+            sitePlugin.internalName,
+            onlineData.repositoryData.url
+        )
+        return semaphore.withPermit {
+            if (plugins.containsKey(targetFile.absolutePath)) {
+                true
+            } else if (targetFile.exists()) {
+                loadPlugin(
+                    activity,
+                    targetFile,
+                    PluginData(
+                        internalName = sitePlugin.internalName,
+                        url = sitePlugin.url,
+                        isOnline = true,
+                        filePath = targetFile.absolutePath,
+                        version = sitePlugin.version
+                    )
+                )
+            } else {
+                downloadPlugin(
+                    activity,
+                    sitePlugin.url,
+                    sitePlugin.fileHash,
+                    sitePlugin.internalName,
+                    onlineData.repositoryData.url,
+                    true
+                )
+            }
+        }
+    }
+
+    private fun pickAndPersistStarterHomeIfNeeded() {
+        val current = DataStoreHelper.currentHomePage
+        val currentValid = !current.isNullOrBlank() &&
+            !current.equals("None", ignoreCase = true) &&
+            APIHolder.getApiFromNameNull(current)?.hasMainPage == true
+        if (currentValid) return
+
+        val availableHomeApis = APIHolder.apis.withLock {
+            APIHolder.apis.filter { it.hasMainPage }.toList()
+        }
+        if (availableHomeApis.isEmpty()) return
+
+        val chosen = PD_STARTER_PRIORITY.firstNotNullOfOrNull { key ->
+            availableHomeApis.firstOrNull {
+                it.name.replace(" ", "").lowercase().contains(key)
+            }
+        } ?: availableHomeApis.firstOrNull {
+            it.lang.equals("hi", ignoreCase = true) || it.lang.equals("en", ignoreCase = true)
+        } ?: availableHomeApis.first()
+
+        DataStoreHelper.currentHomePage = chosen.name
+    }
+
     /**
      * Permanently ensures all built-in repositories (3670, 3737, Phisher, CNC, AllForU,
      * Desi Extensions, PlavioHD) are registered and smoothly downloads non-NSFW Indian
-     * and English extensions once so Indian sites work out-of-the-box without lagging the UI.
+     * and English extensions in two waves so Home opens a working provider within seconds.
      */
     @Suppress("FunctionName")
     @InternalAPI
     suspend fun downloadPrebuiltIndianPluginsIfNeeded(activity: Activity) {
         if (getKey<Boolean>(PD_PREBUILT_PLUGINS_SEEDED_KEY, false) == true) return
 
-        val prebuiltRepos = PREBUILT_REPOSITORIES.toList()
-        if (prebuiltRepos.isEmpty()) return
+        isSeedingPrebuiltPlugins = true
+        try {
+            val prebuiltRepos = PREBUILT_REPOSITORIES.toList()
+            if (prebuiltRepos.isEmpty()) return
 
-        prebuiltRepos.forEach { repo ->
-            RepositoryManager.addRepository(repo)
-        }
+            prebuiltRepos.forEach { repo ->
+                RepositoryManager.addRepository(repo)
+            }
 
-        val onlinePlugins = prebuiltRepos.amap { repo ->
-            getRepoPlugins(repo)?.toList() ?: emptyList()
-        }.flatten()
-            .filter { isPreferredPlugin(it.plugin) }
-            .distinctBy { it.plugin.internalName.lowercase() }
+            val onlinePlugins = prebuiltRepos.amap { repo ->
+                getRepoPlugins(repo)?.toList() ?: emptyList()
+            }.flatten()
+                .filter { isPreferredPlugin(it.plugin) }
+                .distinctBy { it.plugin.internalName.lowercase() }
 
-        if (onlinePlugins.isEmpty()) return
+            if (onlinePlugins.isEmpty()) return
 
-        val downloaded = mutableListOf<String>()
-        val downloadSemaphore = Semaphore(4)
-        onlinePlugins.amap { onlineData ->
-            val sitePlugin = onlineData.plugin
-            if (sitePlugin.url.isBlank()) return@amap
-            val targetFile = getPluginPath(
-                activity,
-                sitePlugin.internalName,
-                onlineData.repositoryData.url
-            )
-            val success = downloadSemaphore.withPermit {
-                if (plugins.containsKey(targetFile.absolutePath)) {
-                    true
-                } else if (targetFile.exists()) {
-                    loadPlugin(
-                        activity,
-                        targetFile,
-                        PluginData(
-                            internalName = sitePlugin.internalName,
-                            url = sitePlugin.url,
-                            isOnline = true,
-                            filePath = targetFile.absolutePath,
-                            version = sitePlugin.version
-                        )
-                    )
-                } else {
-                    downloadPlugin(
-                        activity,
-                        sitePlugin.url,
-                        sitePlugin.fileHash,
-                        sitePlugin.internalName,
-                        onlineData.repositoryData.url,
-                        true
-                    )
+            val downloaded = mutableListOf<String>()
+            val downloadSemaphore = Semaphore(4)
+
+            val (starterPlugins, remainingPlugins) = onlinePlugins.partition { onlineData ->
+                val norm = onlineData.plugin.internalName
+                    .removeSuffix("Provider")
+                    .removeSuffix("provider")
+                    .lowercase()
+                PD_STARTER_PRIORITY.any { norm.contains(it) || onlineData.plugin.name.lowercase().contains(it) }
+            }
+
+            if (starterPlugins.isNotEmpty()) {
+                starterPlugins.amap { onlineData ->
+                    if (installOrLoadOnlinePlugin(activity, onlineData, downloadSemaphore)) {
+                        synchronized(downloaded) {
+                            downloaded.add(onlineData.plugin.name)
+                        }
+                    }
+                }
+                pickAndPersistStarterHomeIfNeeded()
+                loadedOnlinePlugins = true
+                afterPluginsLoadedEvent.invoke(true)
+                reloadHomeEvent.invoke(true)
+            }
+
+            remainingPlugins.amap { onlineData ->
+                if (installOrLoadOnlinePlugin(activity, onlineData, downloadSemaphore)) {
+                    synchronized(downloaded) {
+                        downloaded.add(onlineData.plugin.name)
+                    }
                 }
             }
-            if (success) {
-                synchronized(downloaded) {
-                    downloaded.add(sitePlugin.name)
-                }
-            }
-        }
 
-        if (downloaded.isNotEmpty()) {
-            setKey(PD_PREBUILT_PLUGINS_SEEDED_KEY, true)
-            if (DataStoreHelper.currentHomePage.isNullOrBlank()) {
-                val preferredHome = onlinePlugins.firstOrNull {
-                    it.plugin.internalName == "CineStream" || it.plugin.internalName == "Bollyflix"
-                }?.plugin?.internalName ?: onlinePlugins.firstOrNull()?.plugin?.internalName
-                if (!preferredHome.isNullOrBlank()) {
-                    DataStoreHelper.currentHomePage = preferredHome
+            if (downloaded.isNotEmpty()) {
+                setKey(PD_PREBUILT_PLUGINS_SEEDED_KEY, true)
+                pickAndPersistStarterHomeIfNeeded()
+                main {
+                    val uitext = txt(R.string.plugins_downloaded, downloaded.size)
+                    createNotification(activity, uitext, downloaded)
                 }
+                loadedOnlinePlugins = true
+                afterPluginsLoadedEvent.invoke(false)
+                reloadHomeEvent.invoke(false)
             }
-            main {
-                val uitext = txt(R.string.plugins_downloaded, downloaded.size)
-                createNotification(activity, uitext, downloaded)
-            }
-            loadedOnlinePlugins = true
-            afterPluginsLoadedEvent.invoke(false)
+        } finally {
+            isSeedingPrebuiltPlugins = false
         }
     }
 

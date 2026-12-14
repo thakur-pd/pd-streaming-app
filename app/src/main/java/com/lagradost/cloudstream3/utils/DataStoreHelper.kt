@@ -85,15 +85,16 @@ class UserPreferenceDelegate<T : Any>(
 }
 
 object DataStoreHelper {
-    // be aware, don't change the index of these as Account uses the index for the art
+    // Index 0 is Default Pd Stream profile avatar; keep 1..6 indices intact for existing custom colors
     val profileImages = arrayOf(
-        R.drawable.profile_bg_dark_blue,
+        R.drawable.pd_stream_profile_avatar,
         R.drawable.profile_bg_blue,
         R.drawable.profile_bg_orange,
         R.drawable.profile_bg_pink,
         R.drawable.profile_bg_purple,
         R.drawable.profile_bg_red,
         R.drawable.profile_bg_teal,
+        R.drawable.profile_bg_dark_blue,
     )
 
     private var searchPreferenceProvidersStrings: List<String> by UserPreferenceDelegate(

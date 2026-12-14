@@ -115,7 +115,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
 
         fun Context.getDisplayName(apiName: String?): String? {
             return when (apiName) {
-                noneApi.name -> getString(R.string.none)
+                null, noneApi.name -> getString(R.string.app_name)
                 randomApi.name -> getString(R.string.home_random)
                 else -> apiName
             }
@@ -383,9 +383,12 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
 
         fun Context.selectHomepage(selectedApiName: String?, callback: (String) -> Unit) {
             val validAPIs = filterProviderByPreferredMedia().toMutableList()
+            val hasProviders = validAPIs.isNotEmpty()
 
             validAPIs.add(0, randomApi)
-            validAPIs.add(0, noneApi)
+            if (!hasProviders) {
+                validAPIs.add(0, noneApi)
+            }
             //val builder: AlertDialog.Builder = AlertDialog.Builder(this)
             //builder.setView(R.layout.home_select_mainpage)
             val builder =
@@ -508,8 +511,9 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
 
                     val remainingApis = sortedApis.filterNot { pinnedphashset.contains(it.name) }
 
+                    val headerCount = if (hasProviders) 1 else 2
                     currentValidApis = mutableListOf<MainAPI>().apply {
-                        addAll(validAPIs.take(2))
+                        addAll(validAPIs.take(headerCount))
                         addAll(pinnedApis)
                         addAll(remainingApis)
                     }
@@ -519,13 +523,16 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                         if (isMultiLang) "${getFlagFromIso(it.lang)?.plus(" ") ?: ""}$displayName" else displayName
                     }
                     val index = currentValidApis.map { it.name }.indexOf(currentApiName)
-                    listView?.setItemChecked(index, true)
+                    if (index >= 0) {
+                        listView?.setItemChecked(index, true)
+                    }
                     arrayAdapter.addAll(names)
                     arrayAdapter.notifyDataSetChanged()
                 }
                 // pin provider on hold
+                val minPinIndex = if (hasProviders) 0 else 1
                 listView?.setOnItemLongClickListener { _, _, i, _ ->
-                    if (currentValidApis.isNotEmpty() && i > 1) {
+                    if (currentValidApis.isNotEmpty() && i > minPinIndex) {
                         val pinnedp = DataStoreHelper.pinnedProviders.toMutableList()
                         val thisapi = currentValidApis[i].name
                         if (pinnedp.contains(thisapi)) {

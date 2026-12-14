@@ -68,7 +68,7 @@ minSdk = "23"
 compileSdk = "37"
 targetSdk = "36"
 
-versionCode = "70"
+versionCode = "71"
 versionName = "4.9.1"
 
 [libraries]

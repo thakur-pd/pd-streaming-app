@@ -53,9 +53,6 @@ class SetupFragmentMedia : BaseFragment<FragmentSetupMediaBinding>(
                             .map { type -> type.ordinal.toString() }
                             .toSet()
                         settingsManager.edit { putStringSet(prefKey, values) }
-
-                        // Regenerate set homepage
-                        DataStoreHelper.currentHomePage = null
                     }
 
                     if (stored == null) saveSelection()
