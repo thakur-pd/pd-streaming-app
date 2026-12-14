@@ -108,7 +108,10 @@ import com.lagradost.cloudstream3.ui.APIRepository
 import com.lagradost.cloudstream3.ui.SyncWatchType
 import com.lagradost.cloudstream3.ui.WatchType
 import com.lagradost.cloudstream3.ui.account.AccountHelper.showAccountSelectLinear
+import com.lagradost.cloudstream3.ui.download.DOWNLOAD_ACTION_PLAY_FILE
 import com.lagradost.cloudstream3.ui.download.DOWNLOAD_NAVIGATE_TO
+import com.lagradost.cloudstream3.ui.download.DownloadButtonSetup
+import com.lagradost.cloudstream3.ui.download.DownloadClickEvent
 import com.lagradost.cloudstream3.ui.home.HomeViewModel
 import com.lagradost.cloudstream3.ui.library.LibraryViewModel
 import com.lagradost.cloudstream3.ui.player.BasicLink
@@ -154,8 +157,11 @@ import com.lagradost.cloudstream3.utils.BiometricAuthenticator.promptInfo
 import com.lagradost.cloudstream3.utils.BiometricAuthenticator.startBiometricAuthentication
 import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
 import com.lagradost.cloudstream3.utils.Coroutines.main
+import com.lagradost.cloudstream3.utils.DataStore.getFolderName
 import com.lagradost.cloudstream3.utils.DataStore.getKey
 import com.lagradost.cloudstream3.utils.DataStore.setKey
+import com.lagradost.cloudstream3.utils.DOWNLOAD_EPISODE_CACHE
+import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
 import com.lagradost.cloudstream3.utils.DataStoreHelper
 import com.lagradost.cloudstream3.utils.DataStoreHelper.accounts
 import com.lagradost.cloudstream3.utils.DataStoreHelper.migrateResumeWatching
@@ -208,6 +214,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         const val TAG = "MAINACT"
         const val ANIMATED_OUTLINE: Boolean = false
         var lastError: String? = null
+        private var hasPlayedSplashIntro: Boolean = false
 
         /** Update lastError variable based on error file, to check if app crashed.
          * Can be called multiple times without changing the lastError variable changing.
@@ -408,7 +415,25 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             return false
                         }
                     } else if (!isWebview) {
-                        if (str.startsWith(DOWNLOAD_NAVIGATE_TO)) {
+                        if (str.startsWith("pdplay://")) {
+                            val parts = str.removePrefix("pdplay://").split("/")
+                            val parentId = parts.getOrNull(0)?.toIntOrNull()
+                            val epId = parts.getOrNull(1)?.toIntOrNull()
+                            val cached = if (parentId != null && epId != null) {
+                                getKey<DownloadObjects.DownloadEpisodeCached>(
+                                    DOWNLOAD_EPISODE_CACHE,
+                                    getFolderName(parentId.toString(), epId.toString())
+                                )
+                            } else null
+                            if (cached != null) {
+                                DownloadButtonSetup.handleDownloadClick(
+                                    DownloadClickEvent(DOWNLOAD_ACTION_PLAY_FILE, cached)
+                                )
+                            } else {
+                                this.navigate(R.id.navigation_downloads)
+                            }
+                            return true
+                        } else if (str.startsWith(DOWNLOAD_NAVIGATE_TO)) {
                             this.navigate(R.id.navigation_downloads)
                             return true
                         } else {
@@ -1323,6 +1348,8 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             }
         }
 
+        playNetflixSplashIntroIfNeeded()
+
         // overscan
         val padding = settingsManager.getInt(getString(R.string.overscan_key), 0).toPx
         binding?.homeRoot?.setPadding(padding, padding, padding, padding)
@@ -2069,6 +2096,92 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
         // Start the download queue
         DownloadQueueManager.init(this)
+    }
+
+    private fun playNetflixSplashIntroIfNeeded() {
+        if (hasPlayedSplashIntro) return
+        val root = binding?.homeRoot as? ViewGroup ?: return
+        hasPlayedSplashIntro = true
+
+        val splashContainer = android.widget.FrameLayout(this).apply {
+            setBackgroundColor(android.graphics.Color.BLACK)
+            elevation = 48f
+            isClickable = true
+            isFocusable = true
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        val centerColumn = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.CENTER
+            )
+        }
+
+        val logoView = android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.pd_stream_logo_splash)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            val sizePx = 190.toPx
+            layoutParams = android.widget.LinearLayout.LayoutParams(sizePx, sizePx)
+            alpha = 0f
+            scaleX = 0.72f
+            scaleY = 0.72f
+        }
+
+        val titleView = android.widget.TextView(this).apply {
+            text = getString(R.string.app_name).uppercase()
+            setTextColor(android.graphics.Color.parseColor("#E50914"))
+            textSize = 20f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            letterSpacing = 0.25f
+            gravity = android.view.Gravity.CENTER
+            alpha = 0f
+            translationY = 18.toPx.toFloat()
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = 14.toPx }
+        }
+
+        centerColumn.addView(logoView)
+        centerColumn.addView(titleView)
+        splashContainer.addView(centerColumn)
+        root.addView(splashContainer)
+
+        logoView.animate()
+            .alpha(1f)
+            .scaleX(1.06f)
+            .scaleY(1.06f)
+            .setDuration(480L)
+            .setInterpolator(android.view.animation.OvershootInterpolator(1.3f))
+            .withEndAction {
+                logoView.animate().scaleX(1.0f).scaleY(1.0f).setDuration(180L).start()
+            }
+            .start()
+
+        titleView.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setStartDelay(220L)
+            .setDuration(360L)
+            .start()
+
+        splashContainer.animate()
+            .alpha(0f)
+            .scaleX(1.12f)
+            .scaleY(1.12f)
+            .setStartDelay(1050L)
+            .setDuration(320L)
+            .withEndAction {
+                root.removeView(splashContainer)
+            }
+            .start()
     }
 
     /** Biometric stuff **/

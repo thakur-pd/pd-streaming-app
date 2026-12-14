@@ -747,6 +747,16 @@
     <string name="contact_support_title">Contact Support (Telegram)</string>
     <string name="contact_support_handle">\@krishna8602pd</string>
     <string name="made_by_pd_bhai">Made by PD Bhai ❤️❤️</string>
+    <string name="join_telegram_support">Open Telegram Support</string>
+    <string name="about_pd_stream_subtitle">Netflix Black &amp; Red Liquid Glass Edition</string>
+    <string name="glass_blur_intensity_title">Liquid Glass blur intensity</string>
+    <string name="glass_blur_intensity_desc">Adjust background glass blur strength (0 disables blur)</string>
+    <string name="red_accent_glow_title">Netflix Red accent glow</string>
+    <string name="red_accent_glow_desc">Show signature red glass border highlight on navigation bar</string>
+    <string name="auto_hindi_audio_title">Auto-select Hindi audio</string>
+    <string name="auto_hindi_audio_desc">Automatically switch to Hindi audio track when available</string>
+    <string name="prefer_best_quality_title">Prefer highest video quality</string>
+    <string name="prefer_best_quality_desc">Prioritize 1080p/4K and dual-audio Hindi streams automatically</string>
     <!--confirm exit dialog-->
     <string name="confirm_before_exiting_title">Confirm before exiting</string>
     <string name="confirm_before_exiting_desc">Show dialog before exiting the app</string>

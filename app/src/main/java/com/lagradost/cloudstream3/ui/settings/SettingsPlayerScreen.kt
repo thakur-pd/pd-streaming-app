@@ -116,6 +116,19 @@ object SettingsPlayerScreen : SearchableSettings {
                         }),
 
                     Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.autoHindiAudio,
+                        title = stringResource(R.string.auto_hindi_audio_title),
+                        subtitle = stringResource(R.string.auto_hindi_audio_desc),
+                        icon = painterResource(R.drawable.audio_capture_24px),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.preferBestQuality,
+                        title = stringResource(R.string.prefer_best_quality_title),
+                        subtitle = stringResource(R.string.prefer_best_quality_desc),
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                    ),
+
+                    Preference.PreferenceItem.SwitchPreference(
                         preference = settings.player.pipEnabled,
                         title = stringResource(R.string.picture_in_picture),
                         subtitle = stringResource(R.string.picture_in_picture_des),

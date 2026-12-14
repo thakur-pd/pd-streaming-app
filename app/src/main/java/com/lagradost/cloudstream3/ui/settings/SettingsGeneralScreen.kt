@@ -179,14 +179,14 @@ object SettingsGeneralScreen : SearchableSettings {
                     Preference.PreferenceItem.SliderPreference(
                         icon = painterResource(R.drawable.arrow_or_edge_24px),
                         preference = settings.general.parallelDownloads,
-                        valueRange = 1..10,
+                        valueRange = 1..8,
                         title = stringResource(R.string.parallel_downloads),
                         subtitle = stringResource(R.string.download_parallel_settings_des),
                     ),
                     Preference.PreferenceItem.SliderPreference(
                         icon = painterResource(R.drawable.arrow_and_edge_24px),
                         preference = settings.general.concurrentConnections,
-                        valueRange = 1..10,
+                        valueRange = 1..16,
                         title = stringResource(R.string.concurrent_connections),
                         subtitle = stringResource(R.string.concurrent_connections_settings_des),
                     ),

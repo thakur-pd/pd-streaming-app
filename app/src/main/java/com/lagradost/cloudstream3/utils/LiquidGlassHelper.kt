@@ -1,6 +1,7 @@
 package com.lagradost.cloudstream3.utils
 
 import android.app.Dialog
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.RenderEffect
@@ -9,13 +10,33 @@ import android.os.Build
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
+import androidx.preference.PreferenceManager
 import com.lagradost.cloudstream3.R
 
 /**
  * Hardware-accelerated Dark Liquid Glass visual helpers for Android 12+ (API 31+)
- * with crisp rounded outline clipping and safe fallbacks on older Android releases.
+ * with user-customizable blur intensity and accent glow, plus crisp fallbacks.
  */
 object LiquidGlassHelper {
+
+    fun getGlassBlurRadius(context: Context): Int {
+        return try {
+            PreferenceManager.getDefaultSharedPreferences(context)
+                .getInt("glass_blur_intensity_key", 28)
+                .coerceIn(0, 60)
+        } catch (_: Throwable) {
+            28
+        }
+    }
+
+    fun isRedAccentGlowEnabled(context: Context): Boolean {
+        return try {
+            PreferenceManager.getDefaultSharedPreferences(context)
+                .getBoolean("red_accent_glow_key", true)
+        } catch (_: Throwable) {
+            true
+        }
+    }
 
     fun applyRoundedGlassClip(view: View?, radiusDp: Float = 28f) {
         if (view == null) return
@@ -31,21 +52,28 @@ object LiquidGlassHelper {
 
     fun applyFrostedNavBar(view: View?) {
         if (view == null) return
-        view.setBackgroundResource(R.drawable.liquid_glass_nav_bg)
+        val bgRes = if (isRedAccentGlowEnabled(view.context)) {
+            R.drawable.liquid_glass_nav_bg
+        } else {
+            R.drawable.liquid_glass_nav_bg_neutral
+        }
+        view.setBackgroundResource(bgRes)
         applyRoundedGlassClip(view, 28f)
     }
 
-    fun applyWindowGlassBlur(dialog: Dialog?, blurRadiusPx: Int = 28) {
+    fun applyWindowGlassBlur(dialog: Dialog?, blurRadiusPx: Int = -1) {
         val window = dialog?.window ?: return
+        val resolvedRadius = if (blurRadiusPx >= 0) blurRadiusPx else getGlassBlurRadius(window.context)
+        if (resolvedRadius <= 0) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             try {
                 val wm = window.windowManager
                 if (wm?.isCrossWindowBlurEnabled == true) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                     window.attributes = window.attributes.apply {
-                        blurBehindRadius = blurRadiusPx
+                        blurBehindRadius = resolvedRadius
                     }
-                    window.setBackgroundBlurRadius(blurRadiusPx)
+                    window.setBackgroundBlurRadius(resolvedRadius)
                 }
             } catch (_: Throwable) {
                 // Safe fallback on devices that disable cross-window blur

@@ -5,7 +5,9 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lagradost.cloudstream3.CloudStreamApp
 import com.lagradost.cloudstream3.LoadResponse
+import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream3.mvvm.Resource
 import com.lagradost.cloudstream3.mvvm.launchSafe
 import com.lagradost.cloudstream3.mvvm.logError
@@ -106,13 +108,22 @@ data class VideoState(
         val hideErrorSources =
             QualityDataHelper.getProfileSetting(qualityProfile, ProfileSettings.HideErrorSources)
 
+        val appSettings = CloudStreamApp.context?.let { AppSettings(it) }
+        val autoHindi = appSettings?.player?.autoHindiAudio?.get() ?: true
+        val preferBestQuality = appSettings?.player?.preferBestQuality?.get() ?: true
+
         return links.map { link ->
-            // negative because we want to sort highest quality first
-            link.toDisplayLink(qualityProfile, hideNegativeSources, hideErrorSources)
-        }.sortedBy {
-            // negative because we want to sort highest quality first
-            -it.priority
-        }.also { value -> sortedLinks[qualityProfile] = value }
+            val baseDisplay = link.toDisplayLink(qualityProfile, hideNegativeSources, hideErrorSources)
+            val ext = link.first
+            val nameLower = (ext?.name ?: "").lowercase()
+            val hindiBonus = if (autoHindi && (nameLower.contains("hindi") || nameLower.contains("dual") || nameLower.contains("hin"))) 2 else 0
+            val qualityBonus = if (preferBestQuality && ext != null) (ext.quality / 1000) else 0
+            baseDisplay to (hindiBonus + qualityBonus)
+        }.sortedWith(
+            compareByDescending<Pair<DisplayLink, Int>> { it.first.priority }
+                .thenByDescending { it.second }
+                .thenByDescending { it.first.link.first?.quality ?: 0 }
+        ).map { it.first }.also { value -> sortedLinks[qualityProfile] = value }
     }
 
     @Contract(pure = true)

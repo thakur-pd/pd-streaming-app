@@ -41,12 +41,12 @@ fun buildDefaultClient(context: Context, ignoreSSL: Boolean = false): OkHttpClie
     val settingsManager = PreferenceManager.getDefaultSharedPreferences(context)
     val dns = settingsManager.getInt(context.getString(R.string.dns_key), 0)
     val dispatcher = Dispatcher().apply {
-        maxRequests = 64
-        maxRequestsPerHost = 16
+        maxRequests = 128
+        maxRequestsPerHost = 32
     }
     val baseClient = OkHttpClient.Builder()
         .dispatcher(dispatcher)
-        .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
+        .connectionPool(ConnectionPool(32, 5, TimeUnit.MINUTES))
         .followRedirects(true)
         .followSslRedirects(true)
         .apply {

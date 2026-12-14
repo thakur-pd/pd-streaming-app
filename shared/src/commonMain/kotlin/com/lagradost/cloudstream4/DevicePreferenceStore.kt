@@ -131,6 +131,13 @@ class UIPreferences(preferences: PreferenceStore) {
         "confirm_exit_key", -1
     )
 
+    val glassBlurIntensity = preferences.getInt(
+        "glass_blur_intensity_key", 28
+    )
+    val redAccentGlow = preferences.getBoolean(
+        "red_accent_glow_key", true
+    )
+
     /** This had to be refactored to use enumSet because the old system is prone to bugs */
     val filterQuality = preferences.getEnumSet<SearchQuality>(
         "pref_filter_search_quality_key2", emptySet()
@@ -205,13 +212,15 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val tvSeekOnTime = preferences.getInt("android_tv_interface_on_seek_key", 10)
     val tvSeekOffTime = preferences.getInt("android_tv_interface_off_seek_key", 10)
     val tunneledPlayback = preferences.getBoolean("player_tunneled_playback", false)
+    val autoHindiAudio = preferences.getBoolean("auto_hindi_audio_key", true)
+    val preferBestQuality = preferences.getBoolean("prefer_best_quality_key", true)
 }
 
 class GeneralPreferences(preferences: PreferenceStore) {
     val locale = preferences.getString("app_locale", "")
     val bananas = preferences.getInt("benene_count", 0)
-    val parallelDownloads = preferences.getInt("download_parallel_key", 3)
-    val concurrentConnections = preferences.getInt("download_concurrent_key", 3)
+    val parallelDownloads = preferences.getInt("download_parallel_key", 6)
+    val concurrentConnections = preferences.getInt("download_concurrent_key", 16)
     val batterOptimization = preferences.getBoolean("battery_optimisation_key", false)
 
     /** Please note that it used R.array.dns_pref before, this was a bug and caused this setting to be language sensitive **/

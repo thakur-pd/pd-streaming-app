@@ -114,11 +114,11 @@ const val DOWNLOAD_CHANNEL_DESCRIPT = "The download notification channel"
 object VideoDownloadManager {
     fun maxConcurrentDownloads(context: Context): Int =
         PreferenceManager.getDefaultSharedPreferences(context)
-            ?.getInt(context.getString(R.string.download_parallel_key), 4) ?: 4
+            ?.getInt(context.getString(R.string.download_parallel_key), 6) ?: 6
 
     private fun maxConcurrentConnections(context: Context): Int =
         PreferenceManager.getDefaultSharedPreferences(context)
-            ?.getInt(context.getString(R.string.download_concurrent_key), 8) ?: 8
+            ?.getInt(context.getString(R.string.download_concurrent_key), 16) ?: 16
 
     private val _currentDownloads: MutableStateFlow<Set<Int>> = MutableStateFlow(emptySet())
     val currentDownloads: StateFlow<Set<Int>> = _currentDownloads
@@ -309,13 +309,23 @@ object VideoDownloadManager {
                 builder.setSubText(ep.sourceApiName)
             }
 
-            if (source != null) {
+            val targetUri = if (state == DownloadType.IsDone) {
+                "pdplay://${ep.parentId}/${ep.id}".toUri()
+            } else {
+                source?.toUri()
+            }
+            if (targetUri != null) {
                 val intent = Intent(context, MainActivity::class.java).apply {
-                    data = source.toUri()
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    data = targetUri
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 }
-                val pendingIntent =
-                    PendingIntentCompat.getActivity(context, 0, intent, 0, false)
+                val pendingIntent = PendingIntentCompat.getActivity(
+                    context,
+                    ep.id,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT,
+                    false
+                )
                 builder.setContentIntent(pendingIntent)
             }
 
@@ -949,12 +959,11 @@ object VideoDownloadManager {
         headers: Map<String, String>,
         referer: String,
         startByte: Long,
-        /** how many bytes every connection should be, 4 MiB for faster parallel saturation */
-        chuckSize: Long = (1 shl 20) * 4,
-        /** maximum bytes in the buffer that responds (128 KB for high throughput) */
-        bufferSize: Int = 131072,
-        /** how many bytes bytes it should require to use the parallel downloader instead,
-         * if we download a very small file we don't want it parallel */
+        /** how many bytes every connection should be, 2 MiB chunks for instant 16-connection saturation */
+        chuckSize: Long = (1 shl 20) * 2,
+        /** maximum bytes in the buffer that responds (256 KB for max throughput) */
+        bufferSize: Int = 262144,
+        /** how many bytes bytes it should require to use the parallel downloader instead */
         maximumSmallSize: Long = chuckSize * 2
     ): LazyStreamDownloadData {
         // we don't want to make a separate connection for every 1kb
@@ -1074,7 +1083,7 @@ object VideoDownloadManager {
         tryResume: Boolean,
         parentId: Int?,
         createNotificationCallback: (CreateNotificationMetadata) -> Unit,
-        parallelConnections: Int = 8,
+        parallelConnections: Int = 16,
         /** how many bytes a valid file must be in bytes,
          * this should be different for subtitles and video */
         minimumSize: Long = 100
@@ -1244,8 +1253,8 @@ object VideoDownloadManager {
                             ) return@launch
 
                             // Limit RAM usage by throttling if too much data is downloaded but not yet written to disk
-                            // 50MB limit
-                            if (metadata.bytesDownloaded - metadata.bytesWritten > 50_000_000) {
+                            // 80MB buffer window for 16 parallel connections
+                            if (metadata.bytesDownloaded - metadata.bytesWritten > 80_000_000) {
                                 isTooFarAhead = true
                             }
                         }
@@ -1338,7 +1347,7 @@ object VideoDownloadManager {
         parentId: Int?,
         startIndex: Int?,
         createNotificationCallback: (CreateNotificationMetadata) -> Unit,
-        parallelConnections: Int = 8
+        parallelConnections: Int = 16
     ): DownloadStatus = withContext(Dispatchers.IO) {
         if (parallelConnections < 1) return@withContext DownloadStatus.InvalidInput
 
@@ -1427,8 +1436,8 @@ object VideoDownloadManager {
                             ) return@launch
 
                             // Limit RAM usage by throttling if too much data is downloaded but not yet written to disk
-                            // 50MB limit
-                            if (metadata.bytesDownloaded - metadata.bytesWritten > 50_000_000) {
+                            // 80MB buffer window for 16 parallel connections
+                            if (metadata.bytesDownloaded - metadata.bytesWritten > 80_000_000) {
                                 isTooFarAhead = true
                             }
                         }
@@ -1871,7 +1880,10 @@ object VideoDownloadManager {
                             resume
                         )
 
-                    if (connectionResult.retrySame) {
+                    var retryAttempt = 1
+                    while (connectionResult.retrySame && !isCancelled && retryAttempt <= 3) {
+                        delay(1500L * retryAttempt)
+                        if (isCancelled) break
                         connectionResult = downloadSingleEpisode(
                             context,
                             item.source,
@@ -1881,6 +1893,7 @@ object VideoDownloadManager {
                             notificationCallback,
                             true
                         )
+                        retryAttempt++
                     }
 
                     if (connectionResult.success) { // SUCCESS

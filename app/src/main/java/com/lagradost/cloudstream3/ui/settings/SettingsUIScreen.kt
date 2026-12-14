@@ -27,6 +27,7 @@ import com.lagradost.cloudstream3.ui.home.HomeChildItemAdapter
 import com.lagradost.cloudstream3.ui.home.ParentItemAdapter
 import com.lagradost.cloudstream3.ui.search.SearchAdapter
 import com.lagradost.cloudstream3.ui.settings.Globals.updateTv
+import com.lagradost.cloudstream3.utils.LiquidGlassHelper
 import com.lagradost.cloudstream3.utils.UIHelper.toPx
 import com.lagradost.cloudstream4.compose.TV
 import com.lagradost.cloudstream4.compose.isLayout
@@ -146,6 +147,29 @@ object SettingsUIScreen : SearchableSettings {
                             }
                             return@ListPreference false
                         }),
+                    Preference.PreferenceItem.SliderPreference(
+                        preference = settings.ui.glassBlurIntensity,
+                        title = stringResource(R.string.glass_blur_intensity_title),
+                        subtitle = stringResource(R.string.glass_blur_intensity_desc),
+                        valueRange = 0..60,
+                        icon = painterResource(R.drawable.palette_24px),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.ui.redAccentGlow,
+                        title = stringResource(R.string.red_accent_glow_title),
+                        subtitle = stringResource(R.string.red_accent_glow_desc),
+                        icon = painterResource(R.drawable.colors_24px),
+                        onValueChanged = { newValue ->
+                            settings.ui.redAccentGlow.set(newValue)
+                            safe {
+                                (activity as? MainActivity)?.binding?.let { b ->
+                                    LiquidGlassHelper.applyFrostedNavBar(b.navView)
+                                    LiquidGlassHelper.applyFrostedNavBar(b.navRailView)
+                                }
+                            }
+                            true
+                        }
+                    ),
                 )
             ),
 

@@ -84,6 +84,7 @@ import com.lagradost.cloudstream3.ui.player.source_priority.LinkSource
 import com.lagradost.cloudstream3.ui.player.source_priority.ProfileSettings
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityDataHelper
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityDataHelper.getLinkPriority
+import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityProfileDialog
 import com.lagradost.cloudstream3.ui.result.ACTION_CLICK_DEFAULT
 import com.lagradost.cloudstream3.ui.result.EpisodeAdapter
@@ -233,8 +234,33 @@ class GeneratorPlayer : FullScreenPlayer() {
             tracks.allVideoTracks.size > 1 || tracks.allAudioTracks.size > 1
         // Only set the preferred language if it is available.
         // Otherwise, it may give some users audio track init failed!
-        if (tracks.allAudioTracks.any { it.language == preferredAudioTrackLanguage }) {
-            player.setPreferredAudioTrack(preferredAudioTrackLanguage)
+        val explicitPref = preferredAudioTrackLanguage
+        val matchedPref = if (!explicitPref.isNullOrBlank()) {
+            tracks.allAudioTracks.firstOrNull {
+                it.language.equals(explicitPref, ignoreCase = true)
+            }
+        } else null
+
+        if (matchedPref != null) {
+            player.setPreferredAudioTrack(
+                matchedPref.language,
+                matchedPref.id,
+                matchedPref.formatIndex
+            )
+        } else if (context?.let { AppSettings(it).player.autoHindiAudio.get() } != false) {
+            val hindiTrack = tracks.allAudioTracks.firstOrNull { track ->
+                val lang = track.language?.lowercase() ?: ""
+                val label = track.label?.lowercase() ?: ""
+                lang == "hi" || lang == "hin" || lang.startsWith("hi-") ||
+                    label.contains("hindi") || label.contains("हिन्दी")
+            }
+            if (hindiTrack != null) {
+                player.setPreferredAudioTrack(
+                    hindiTrack.language,
+                    hindiTrack.id,
+                    hindiTrack.formatIndex
+                )
+            }
         }
         updatePlayerInfo()
     }
