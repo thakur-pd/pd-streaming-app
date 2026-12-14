@@ -29,7 +29,7 @@ object DownloadButtonSetup {
         when (click.action) {
             DOWNLOAD_ACTION_DELETE_FILE -> {
                 activity?.let { ctx ->
-                    val builder: AlertDialog.Builder = AlertDialog.Builder(ctx)
+                    val builder: AlertDialog.Builder = AlertDialog.Builder(ctx, R.style.AlertDialogCustom)
                     val dialogClickListener =
                         DialogInterface.OnClickListener { _, which ->
                             when (which) {

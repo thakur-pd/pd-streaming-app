@@ -220,16 +220,16 @@
         <item name="iconColor">@color/LiquidGlassIconColor</item>
         <item name="white">@color/LiquidGlassTextColor</item>
         <item name="black">@color/LiquidGlassBlackBackground</item>
-        <item name="colorOnPrimary">#06101B</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
         <item name="account_unselected_stroke">@color/LiquidGlassBorder</item>
     </style>
 
     <style name="OverlayPrimaryColorLiquidIce">
         <item name="colorPrimary">@color/colorPrimaryLiquidIce</item>
         <item name="android:colorPrimary">@color/colorPrimaryLiquidIce</item>
-        <item name="colorPrimaryDark">#0284C7</item>
-        <item name="colorAccent">#7DD3FC</item>
-        <item name="colorOnPrimary">#06101B</item>
+        <item name="colorPrimaryDark">#B20710</item>
+        <item name="colorAccent">#FF2A36</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
         <item name="android:colorAccent">@color/colorPrimaryLiquidIce</item>
     </style>
 
@@ -545,14 +545,17 @@
 
     <style name="AppTextViewStyle" parent="android:Widget.TextView">
         <item name="android:fontFamily">@font/google_sans</item>
+        <item name="android:textStyle">bold</item>
     </style>
 
     <style name="AppButtonStyle" parent="android:Widget.Holo.Button">
         <item name="android:fontFamily">@font/google_sans</item>
+        <item name="android:textStyle">bold</item>
     </style>
 
     <style name="AppEditStyle" parent="android:Widget.EditText">
         <item name="android:fontFamily">@font/google_sans</item>
+        <item name="android:textStyle">bold</item>
     </style>
 
     <style name="ResultInfoText">
@@ -570,6 +573,7 @@
 
     <style name="AppMaterialButtonStyle" parent="Widget.MaterialComponents.Button">
         <item name="android:fontFamily">@font/google_sans</item>
+        <item name="android:textStyle">bold</item>
     </style>
 
     <style name="Theme.Widget.Tabs" parent="Widget.MaterialComponents.TabLayout.Colored">
@@ -744,8 +748,8 @@
         <item name="strokeColor">#40FFFFFF</item>
         <item name="strokeWidth">1dp</item>
         <item name="backgroundTint">?attr/colorPrimary</item>
-        <item name="iconTint">?attr/colorOnPrimary</item>
-        <item name="android:textColor">?attr/colorOnPrimary</item>
+        <item name="iconTint">@color/white</item>
+        <item name="android:textColor">@color/white</item>
         <item name="rippleColor">@color/white</item>
     </style>
     <!-- This is so shit, because android has no native way to either changing the layout (android:layout) or changing the layout_height for no reason.
@@ -806,11 +810,11 @@
     </style>
 
     <style name="BlackButton" parent="NiceButton">
-        <item name="strokeColor">#33FFFFFF</item>
+        <item name="strokeColor">#4DE50914</item>
         <item name="strokeWidth">1dp</item>
-        <item name="backgroundTint">#26162238</item>
-        <item name="iconTint">?attr/textColor</item>
-        <item name="android:textColor">?attr/textColor</item>
+        <item name="backgroundTint">#EB141418</item>
+        <item name="iconTint">@color/white</item>
+        <item name="android:textColor">@color/white</item>
         <item name="rippleColor">@color/black_button_ripple</item>
     </style>
 
@@ -850,14 +854,14 @@
     </style>
 
     <style name="ExtendedFloatingActionButton">
-        <item name="elevation">8dp</item>
-        <item name="strokeColor">#33FFFFFF</item>
-        <item name="strokeWidth">1dp</item>
+        <item name="elevation">10dp</item>
+        <item name="strokeColor">#80E50914</item>
+        <item name="strokeWidth">1.2dp</item>
         <item name="shapeAppearanceOverlay">@style/RoundedImageView</item>
         <item name="android:textStyle">bold</item>
-        <item name="backgroundTint">?attr/primaryGrayBackground</item>
-        <item name="tint">?attr/colorPrimary</item>
-        <item name="textColor">?attr/textColor</item>
+        <item name="backgroundTint">#EB141418</item>
+        <item name="tint">@color/white</item>
+        <item name="textColor">@color/white</item>
         <item name="iconTint">?attr/colorPrimary</item>
         <item name="android:layout_margin">16dp</item>
         <item name="android:layout_gravity">end|bottom</item>

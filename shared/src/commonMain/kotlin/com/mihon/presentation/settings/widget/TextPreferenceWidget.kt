@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import com.lagradost.cloudstream4.generated.resources.Res
@@ -36,6 +37,8 @@ fun TextPreferenceWidget(
             {
                 Text(
                     text = subtitle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier
                         .padding(horizontal = PrefsHorizontalPadding)
                         .secondaryItemAlpha(),

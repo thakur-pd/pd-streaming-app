@@ -49,9 +49,9 @@
     <color name="video_button_ripple">#32FFFFFF</color>
 
     <color name="black_overlay">#66000000</color>
-    <color name="darkBarTransparent">#CC0A111F</color>
-    <color name="skipOpTransparent">#730D1729</color>
-    <color name="darkBar">#0A111F</color>
+    <color name="darkBarTransparent">#D90A0A0D</color>
+    <color name="skipOpTransparent">#80141418</color>
+    <color name="darkBar">#0A0A0D</color>
     <color name="videoProgress">#66B5B5B5</color> <!--66B5B5B5-->
     <!--<color name="videoCache">#663D50FA</color>--> <!--66B5B5B5-->
 
@@ -96,16 +96,16 @@
     <color name="SilentBlueGrayTextColor">#7B83B0</color>
     <color name="SilentBlueIconColor">#7B83B0</color>
 
-    <!-- Liquid Glass Theme -->
-    <color name="LiquidGlassPrimaryGrayBackground">#CC121C30</color>
-    <color name="LiquidGlassBlackBackground">#070B14</color>
-    <color name="LiquidGlassIconGrayBackground">#B80E1626</color>
-    <color name="LiquidGlassBoxItemBackground">#E00D1525</color>
-    <color name="LiquidGlassTextColor">#F1F5F9</color>
-    <color name="LiquidGlassGrayTextColor">#94A3B8</color>
-    <color name="LiquidGlassIconColor">#BAE6FD</color>
-    <color name="LiquidGlassBorder">#28FFFFFF</color>
-    <color name="colorPrimaryLiquidIce">#38BDF8</color>
+    <!-- Liquid Glass / Netflix Black & Red Theme -->
+    <color name="LiquidGlassPrimaryGrayBackground">#D9141418</color>
+    <color name="LiquidGlassBlackBackground">#000000</color>
+    <color name="LiquidGlassIconGrayBackground">#CC121216</color>
+    <color name="LiquidGlassBoxItemBackground">#EB0E0E12</color>
+    <color name="LiquidGlassTextColor">#FFFFFF</color>
+    <color name="LiquidGlassGrayTextColor">#B8B8C2</color>
+    <color name="LiquidGlassIconColor">#FF4D58</color>
+    <color name="LiquidGlassBorder">#40E50914</color>
+    <color name="colorPrimaryLiquidIce">#E50914</color>
 
     <!--Other Colors -->
     <color name="colorPrimaryBlue">#5664B7</color>
@@ -132,5 +132,5 @@
     <color name="colorTestPass">#48E484</color>
     <color name="colorTestFail">#ea596e</color>
     <color name="colorTestWarning">#FF9800</color>
-    <color name="playIconBackground">#990B1322</color>
+    <color name="playIconBackground">#B30A0A0D</color>
 </resources>

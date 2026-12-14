@@ -46,25 +46,25 @@ object AppFont {
         googleSans.let { fontFamily ->
             val lineHeight = 1.3.em
             Typography(
-                displayLarge = defaultTypography.displayLarge.copy(fontFamily = fontFamily, lineHeight = lineHeight),
-                displayMedium = defaultTypography.displayMedium.copy(fontFamily = fontFamily, lineHeight = lineHeight),
-                displaySmall = defaultTypography.displaySmall.copy(fontFamily = fontFamily, lineHeight = lineHeight),
+                displayLarge = defaultTypography.displayLarge.copy(fontFamily = fontFamily, fontWeight = FontWeight.Bold, lineHeight = lineHeight),
+                displayMedium = defaultTypography.displayMedium.copy(fontFamily = fontFamily, fontWeight = FontWeight.Bold, lineHeight = lineHeight),
+                displaySmall = defaultTypography.displaySmall.copy(fontFamily = fontFamily, fontWeight = FontWeight.Bold, lineHeight = lineHeight),
 
-                headlineLarge = defaultTypography.headlineLarge.copy(fontFamily = fontFamily, lineHeight = lineHeight),
-                headlineMedium = defaultTypography.headlineMedium.copy(fontFamily = fontFamily, lineHeight = lineHeight),
-                headlineSmall = defaultTypography.headlineSmall.copy(fontFamily = fontFamily, lineHeight = lineHeight),
+                headlineLarge = defaultTypography.headlineLarge.copy(fontFamily = fontFamily, fontWeight = FontWeight.Bold, lineHeight = lineHeight),
+                headlineMedium = defaultTypography.headlineMedium.copy(fontFamily = fontFamily, fontWeight = FontWeight.Bold, lineHeight = lineHeight),
+                headlineSmall = defaultTypography.headlineSmall.copy(fontFamily = fontFamily, fontWeight = FontWeight.Bold, lineHeight = lineHeight),
 
-                titleLarge = defaultTypography.titleLarge.copy(fontFamily = fontFamily, lineHeight = lineHeight),
-                titleMedium = defaultTypography.titleMedium.copy(fontFamily = fontFamily, lineHeight = lineHeight),
-                titleSmall = defaultTypography.titleSmall.copy(fontFamily = fontFamily, lineHeight = lineHeight),
+                titleLarge = defaultTypography.titleLarge.copy(fontFamily = fontFamily, fontWeight = FontWeight.Bold, lineHeight = lineHeight),
+                titleMedium = defaultTypography.titleMedium.copy(fontFamily = fontFamily, fontWeight = FontWeight.Bold, lineHeight = lineHeight),
+                titleSmall = defaultTypography.titleSmall.copy(fontFamily = fontFamily, fontWeight = FontWeight.Bold, lineHeight = lineHeight),
 
-                bodyLarge = defaultTypography.bodyLarge.copy(fontFamily = fontFamily, lineHeight = lineHeight),
-                bodyMedium = defaultTypography.bodyMedium.copy(fontFamily = fontFamily, lineHeight = lineHeight),
-                bodySmall = defaultTypography.bodySmall.copy(fontFamily = fontFamily, lineHeight = lineHeight),
+                bodyLarge = defaultTypography.bodyLarge.copy(fontFamily = fontFamily, fontWeight = FontWeight.SemiBold, lineHeight = lineHeight),
+                bodyMedium = defaultTypography.bodyMedium.copy(fontFamily = fontFamily, fontWeight = FontWeight.Medium, lineHeight = lineHeight),
+                bodySmall = defaultTypography.bodySmall.copy(fontFamily = fontFamily, fontWeight = FontWeight.Medium, lineHeight = lineHeight),
 
-                labelLarge = defaultTypography.labelLarge.copy(fontFamily = fontFamily, lineHeight = lineHeight),
-                labelMedium = defaultTypography.labelMedium.copy(fontFamily = fontFamily, lineHeight = lineHeight),
-                labelSmall = defaultTypography.labelSmall.copy(fontFamily = fontFamily, lineHeight = lineHeight)
+                labelLarge = defaultTypography.labelLarge.copy(fontFamily = fontFamily, fontWeight = FontWeight.Bold, lineHeight = lineHeight),
+                labelMedium = defaultTypography.labelMedium.copy(fontFamily = fontFamily, fontWeight = FontWeight.Bold, lineHeight = lineHeight),
+                labelSmall = defaultTypography.labelSmall.copy(fontFamily = fontFamily, fontWeight = FontWeight.Bold, lineHeight = lineHeight)
             )
         }
 }

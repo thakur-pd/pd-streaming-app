@@ -11,16 +11,16 @@ import androidx.compose.ui.graphics.Color
 object Colors {
     internal val blackButton
         @Composable @ReadOnlyComposable get() = ButtonColors(
-            containerColor = Color.White.copy(alpha = 0.08f),
-            contentColor = MaterialTheme.colorScheme.onBackground,
+            containerColor = Color(0xEB16161C),
+            contentColor = Color.White,
             disabledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
             disabledContentColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
         )
 
     internal val whiteButton
         @Composable @ReadOnlyComposable get() = ButtonColors(
-            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-            contentColor = Color(0xFF06101B),
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = Color.White,
             disabledContainerColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
             disabledContentColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
         )

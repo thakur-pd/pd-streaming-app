@@ -248,6 +248,28 @@ object SettingsGeneralScreen : SearchableSettings {
                 )
             ),
 
+            Preference.PreferenceGroup(
+                title = stringResource(R.string.pref_category_support),
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(R.string.contact_support_title),
+                        subtitle = stringResource(R.string.contact_support_handle),
+                        icon = painterResource(R.drawable.ic_baseline_public_24),
+                        onClick = {
+                            CloudStreamApp.openBrowser("https://t.me/krishna8602pd")
+                        }
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(R.string.made_by_pd_bhai),
+                        subtitle = stringResource(R.string.app_name),
+                        icon = painterResource(R.drawable.ic_baseline_favorite_24),
+                        onClick = {
+                            CloudStreamApp.openBrowser("https://t.me/krishna8602pd")
+                        }
+                    ),
+                )
+            ),
+
             Preference.PreferenceItem.TextPreference(
                 title = stringResource(R.string.benene),
                 subtitle = if (bananas == 0) {

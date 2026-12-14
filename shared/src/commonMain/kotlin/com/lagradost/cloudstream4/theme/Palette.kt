@@ -3,7 +3,7 @@ package com.lagradost.cloudstream4.theme
 import androidx.compose.ui.graphics.Color
 
 enum class CloudStreamPrimaryColor(val color: Color) {
-    LIQUID_ICE(Color(0xFF38BDF8)),
+    LIQUID_ICE(Color(0xFFE50914)),
     NORMAL(Color(0xFF3D50FA)),
     BLUE(Color(0xFF5664B7)),
     PURPLE(Color(0xFF6200EA)),
@@ -83,13 +83,13 @@ internal object CloudStreamPalette {
     val SilentBlueGrayText = Color(0xFF7B83B0)
     val SilentBlueIcon = Color(0xFF7B83B0)
 
-    // Dark Liquid Glass
-    val LiquidGlassPrimary = Color(0xFF38BDF8)
-    val LiquidGlassBlackBg = Color(0xFF070B14)
-    val LiquidGlassPrimaryGrayBg = Color(0xCC121C30)
-    val LiquidGlassIconGrayBg = Color(0xB80E1626)
-    val LiquidGlassBoxItemBg = Color(0xE00D1525)
-    val LiquidGlassText = Color(0xFFF1F5F9)
-    val LiquidGlassGrayText = Color(0xFF94A3B8)
-    val LiquidGlassIcon = Color(0xFFBAE6FD)
+    // Netflix Black & Red Liquid Glass
+    val LiquidGlassPrimary = Color(0xFFE50914)
+    val LiquidGlassBlackBg = Color(0xFF000000)
+    val LiquidGlassPrimaryGrayBg = Color(0xE0141418)
+    val LiquidGlassIconGrayBg = Color(0xCC111115)
+    val LiquidGlassBoxItemBg = Color(0xF00E0E12)
+    val LiquidGlassText = Color(0xFFFFFFFF)
+    val LiquidGlassGrayText = Color(0xFFB8B8C2)
+    val LiquidGlassIcon = Color(0xFFFF4D58)
 }

@@ -77,4 +77,26 @@
             android:title="@string/jsdelivr_proxy" />
 
     </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/pref_category_support">
+
+        <Preference
+            android:icon="@drawable/ic_baseline_public_24"
+            android:title="@string/contact_support_title"
+            app:summary="@string/contact_support_handle">
+            <intent
+                android:action="android.intent.action.VIEW"
+                android:data="https://t.me/krishna8602pd" />
+        </Preference>
+
+        <Preference
+            android:icon="@drawable/ic_baseline_favorite_24"
+            android:title="@string/made_by_pd_bhai"
+            app:summary="@string/app_name">
+            <intent
+                android:action="android.intent.action.VIEW"
+                android:data="https://t.me/krishna8602pd" />
+        </Preference>
+
+    </PreferenceCategory>
 </PreferenceScreen>

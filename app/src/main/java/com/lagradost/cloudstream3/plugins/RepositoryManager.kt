@@ -97,8 +97,27 @@ data class PluginWrapper(
 
 object RepositoryManager {
     const val ONLINE_PLUGINS_FOLDER = "Extensions"
+
+    private val BUILTIN_PD_REPOSITORIES = listOf(
+        RepositoryData(
+            iconUrl = "https://wsrv.nl/?url=https://avatars.githubusercontent.com/u/91174352&mask=circle",
+            name = "Megix Repo (Hindi & English)",
+            url = "https://raw.githubusercontent.com/SaurabhKaperwan/CSX/builds/CS.json",
+            description = "Indian & English sites (Bollyflix, CineStream, MoviesDrive, Moviesmod, VegaMovies)"
+        ),
+        RepositoryData(
+            iconUrl = null,
+            name = "Mega repository",
+            url = "https://raw.githubusercontent.com/self-similarity/MegaRepo/builds/repo.json",
+            description = "Mega repository (MegaProvider)"
+        )
+    )
+
     val PREBUILT_REPOSITORIES: Array<RepositoryData> by lazy {
-        getKey<Array<RepositoryData>>("PREBUILT_REPOSITORIES") ?: emptyArray()
+        val saved = getKey<Array<RepositoryData>>("PREBUILT_REPOSITORIES") ?: emptyArray()
+        (BUILTIN_PD_REPOSITORIES + saved.toList())
+            .distinctBy { it.url }
+            .toTypedArray()
     }
     private val GH_REGEX =
         Regex("^https://raw.githubusercontent.com/([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+)/(.*)$")

@@ -51,6 +51,7 @@ import com.lagradost.cloudstream3.ui.settings.extensions.REPOSITORIES_KEY
 import com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData
 import com.lagradost.cloudstream3.utils.AppContextUtils.getApiProviderLangSettings
 import com.lagradost.cloudstream3.utils.AppUtils.parseJson
+import com.lagradost.cloudstream3.utils.DataStoreHelper
 import com.lagradost.cloudstream3.utils.Coroutines.main
 import com.lagradost.cloudstream3.utils.ExtractorApi
 import com.lagradost.cloudstream3.utils.UIHelper.colorFromAttribute
@@ -442,6 +443,87 @@ object PluginManager {
         // }
 
         Log.i(TAG, "Plugin download done!")
+    }
+
+    private const val PD_PREBUILT_PLUGINS_SEEDED_KEY = "pd_stream_prebuilt_seeded_v1"
+
+    /**
+     * Permanently ensures the built-in Indian repositories (3670 & 3737) are registered
+     * and downloads their plugins once so Indian sites work out-of-the-box.
+     */
+    @Suppress("FunctionName")
+    @InternalAPI
+    suspend fun downloadPrebuiltIndianPluginsIfNeeded(activity: Activity) {
+        if (getKey<Boolean>(PD_PREBUILT_PLUGINS_SEEDED_KEY, false) == true) return
+
+        val prebuiltRepos = PREBUILT_REPOSITORIES.toList()
+        if (prebuiltRepos.isEmpty()) return
+
+        prebuiltRepos.forEach { repo ->
+            RepositoryManager.addRepository(repo)
+        }
+
+        val onlinePlugins = prebuiltRepos.amap { repo ->
+            getRepoPlugins(repo)?.toList() ?: emptyList()
+        }.flatten().distinctBy { it.plugin.url }
+
+        if (onlinePlugins.isEmpty()) return
+
+        val downloaded = mutableListOf<String>()
+        onlinePlugins.amap { onlineData ->
+            val sitePlugin = onlineData.plugin
+            if (sitePlugin.url.isBlank()) return@amap
+            val targetFile = getPluginPath(
+                activity,
+                sitePlugin.internalName,
+                onlineData.repositoryData.url
+            )
+            val success = if (targetFile.exists()) {
+                loadPlugin(
+                    activity,
+                    targetFile,
+                    PluginData(
+                        internalName = sitePlugin.internalName,
+                        url = sitePlugin.url,
+                        isOnline = true,
+                        filePath = targetFile.absolutePath,
+                        version = sitePlugin.version
+                    )
+                )
+            } else {
+                downloadPlugin(
+                    activity,
+                    sitePlugin.url,
+                    sitePlugin.fileHash,
+                    sitePlugin.internalName,
+                    onlineData.repositoryData.url,
+                    true
+                )
+            }
+            if (success) {
+                synchronized(downloaded) {
+                    downloaded.add(sitePlugin.name)
+                }
+            }
+        }
+
+        if (downloaded.isNotEmpty()) {
+            setKey(PD_PREBUILT_PLUGINS_SEEDED_KEY, true)
+            if (DataStoreHelper.currentHomePage.isNullOrBlank()) {
+                val preferredHome = onlinePlugins.firstOrNull {
+                    it.plugin.internalName == "CineStream" || it.plugin.internalName == "Bollyflix"
+                }?.plugin?.internalName ?: onlinePlugins.firstOrNull()?.plugin?.internalName
+                if (!preferredHome.isNullOrBlank()) {
+                    DataStoreHelper.currentHomePage = preferredHome
+                }
+            }
+            main {
+                val uitext = txt(R.string.plugins_downloaded, downloaded.size)
+                createNotification(activity, uitext, downloaded)
+            }
+            loadedOnlinePlugins = true
+            afterPluginsLoadedEvent.invoke(false)
+        }
     }
 
     @Throws

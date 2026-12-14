@@ -61,6 +61,7 @@ import com.lagradost.cloudstream3.utils.M3u8Helper2
 import com.lagradost.cloudstream3.utils.SubtitleHelper.fromTagToEnglishLanguageName
 import com.lagradost.cloudstream3.utils.SubtitleUtils.deleteMatchingSubtitles
 import com.lagradost.cloudstream3.utils.UIHelper.colorFromAttribute
+import com.lagradost.cloudstream3.utils.downloader.DownloadFileManagement.getAppFallbackDir
 import com.lagradost.cloudstream3.utils.downloader.DownloadFileManagement.getBasePath
 import com.lagradost.cloudstream3.utils.downloader.DownloadFileManagement.getDefaultDir
 import com.lagradost.cloudstream3.utils.downloader.DownloadFileManagement.getFileName
@@ -516,14 +517,37 @@ object VideoDownloadManager {
         extension: String,
         tryResume: Boolean,
     ): StreamData {
-        return setupStream(
-            context.getBasePath().first ?: getDefaultDir(context)
-            ?: throw IOException("Bad config"),
-            name,
-            folder,
-            extension,
-            tryResume
-        )
+        return resolveWritableStream(context, name, folder, extension, tryResume).first
+    }
+
+    @Throws(IOException::class)
+    private fun resolveWritableStream(
+        context: Context,
+        name: String,
+        folder: String?,
+        extension: String,
+        tryResume: Boolean,
+    ): Triple<StreamData, SafeFile, String?> {
+        val (configuredFile, configuredPath) = context.getBasePath()
+        val candidates = buildList<Pair<SafeFile?, String?>> {
+            if (configuredFile != null) add(configuredFile to configuredPath)
+            val defaultDir = getDefaultDir(context)
+            if (defaultDir != null) add(defaultDir to null)
+            val (fallbackDir, fallbackPath) = getAppFallbackDir(context)
+            if (fallbackDir != null) add(fallbackDir to fallbackPath)
+        }
+
+        var lastError: Throwable? = null
+        for ((candidateFile, candidatePath) in candidates) {
+            if (candidateFile == null) continue
+            try {
+                val stream = setupStream(candidateFile, name, folder, extension, tryResume)
+                return Triple(stream, candidateFile, candidatePath)
+            } catch (t: Throwable) {
+                lastError = t
+            }
+        }
+        throw (lastError as? IOException) ?: IOException("Bad config", lastError)
     }
 
     /**
@@ -926,11 +950,15 @@ object VideoDownloadManager {
         // we don't want to make a separate connection for every 1kb
         require(chuckSize > 1000)
 
-        val headRequest = app.head(url = url, headers = headers, referer = referer, verify = false)
-        var contentLength = headRequest.size
+        val headRequest = try {
+            app.head(url = url, headers = headers, referer = referer, verify = false)
+        } catch (_: Throwable) {
+            null
+        }
+        var contentLength = headRequest?.size
         if (contentLength != null && contentLength <= 0) contentLength = null
 
-        val hasRangeSupport = when (headRequest.headers["Accept-Ranges"]?.lowercase()?.trim()) {
+        val hasRangeSupport = when (headRequest?.headers?.get("Accept-Ranges")?.lowercase()?.trim()) {
             // server has stated it has no support
             "none" -> false
             // server has stated it has support
@@ -938,29 +966,33 @@ object VideoDownloadManager {
             // if null or undefined (as bytes is the only range unit formally defined)
             // If the get request returns partial content we support range
             else -> {
-                headRequest.headers["Accept-Ranges"]?.let { range ->
+                headRequest?.headers?.get("Accept-Ranges")?.let { range ->
                     Log.v(TAG, "Unknown Accept-Ranges tag: $range")
                 }
                 // as we don't poll the body this should be fine
-                val getRequest = app.get(
-                    url,
-                    headers = headers + mapOf(
-                        "Range" to "bytes=0-${
-                            // we don't want to request more than the actual file
-                            // but also more than 0 bytes
-                            contentLength?.let { max ->
-                                minOf(maxOf(max - 1L, 3L), 1023L)
-                            } ?: 1023L
-                        }"
-                    ),
-                    referer = referer,
-                    verify = false
-                )
+                val getRequest = try {
+                    app.get(
+                        url,
+                        headers = headers + mapOf(
+                            "Range" to "bytes=0-${
+                                // we don't want to request more than the actual file
+                                // but also more than 0 bytes
+                                contentLength?.let { max ->
+                                    minOf(maxOf(max - 1L, 3L), 1023L)
+                                } ?: 1023L
+                            }"
+                        ),
+                        referer = referer,
+                        verify = false
+                    )
+                } catch (_: Throwable) {
+                    null
+                }
                 // if head request did not work then we can just look for the size here too
                 // https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Range
                 if (contentLength == null) {
                     contentLength =
-                        getRequest.headers["Content-Range"]?.trim()?.lowercase()?.let { range ->
+                        getRequest?.headers?.get("Content-Range")?.trim()?.lowercase()?.let { range ->
                             // we only support "bytes" unit
                             if (range.startsWith("bytes")) {
                                 // may be '*' if unknown
@@ -973,7 +1005,7 @@ object VideoDownloadManager {
                 }
 
                 // supports range if status is partial content https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/206
-                getRequest.code == 206
+                getRequest?.code == 206
             }
         }
 
@@ -1052,13 +1084,11 @@ object VideoDownloadManager {
             isHLS = false
         )
         try {
-            // get the file path
-            val (baseFile, basePath) = context.getBasePath()
+            // set up the download file with automatic MediaStore/app-folder fallback
             val displayName = getDisplayName(name, extension)
-            if (baseFile == null) return@withContext DownloadStatus.BadConfig
-
-            // set up the download file
-            var stream = setupStream(baseFile, name, folder, extension, tryResume)
+            var (stream, baseFile, basePath) = resolveWritableStream(
+                context, name, folder, extension, tryResume
+            )
 
             fileStream = stream.open()
 
@@ -1315,13 +1345,11 @@ object VideoDownloadManager {
             // the start .ts index
             var startAt = startIndex ?: 0
 
-            // set up the file data
-            val (baseFile, basePath) = context.getBasePath()
-            if (baseFile == null) return@withContext DownloadStatus.BadConfig
-
+            // set up the file data with automatic fallback
             val displayName = getDisplayName(name, extension)
-            val stream =
-                setupStream(baseFile, name, folder, extension, startAt > 0)
+            val (stream, _, basePath) = resolveWritableStream(
+                context, name, folder, extension, startAt > 0
+            )
 
             if (!stream.resume) startAt = 0
             fileStream = stream.open()

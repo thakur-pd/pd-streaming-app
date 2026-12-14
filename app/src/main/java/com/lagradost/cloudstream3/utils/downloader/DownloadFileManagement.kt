@@ -2,6 +2,7 @@ package com.lagradost.cloudstream3.utils.downloader
 
 import android.content.Context
 import android.net.Uri
+import android.os.Environment
 import androidx.core.net.toUri
 import androidx.preference.PreferenceManager
 import com.lagradost.cloudstream3.R
@@ -10,6 +11,7 @@ import com.lagradost.cloudstream3.getFolderPrefix
 import com.lagradost.cloudstream3.isEpisodeBased
 import com.lagradost.safefile.MediaFileContentType
 import com.lagradost.safefile.SafeFile
+import java.io.File
 
 object DownloadFileManagement {
     private const val RESERVED_CHARS = "|\\?*<\":>+[]/\'"
@@ -46,11 +48,15 @@ object DownloadFileManagement {
      * Should only be used to get a download path.
      * */
     internal fun basePathToFile(context: Context, path: String?): SafeFile? {
-        return when {
-            path.isNullOrBlank() -> getDefaultDir(context)
-            path.startsWith("content://") -> SafeFile.fromUri(context, path.toUri())
-            else -> SafeFile.fromFilePath(context, path)
-        }
+        return try {
+            when {
+                path.isNullOrBlank() -> getDefaultDir(context)
+                path.startsWith("content://") -> SafeFile.fromUri(context, path.toUri())
+                else -> SafeFile.fromFilePath(context, path)
+            }
+        } catch (_: Throwable) {
+            null
+        } ?: getDefaultDir(context)
     }
 
     /**
@@ -122,11 +128,25 @@ object DownloadFileManagement {
      * As of writing UniFile is used for everything but download directory on scoped storage.
      * Special ContentResolver fuckery is needed for that as UniFile doesn't work.
      * */
+    fun getAppFallbackDir(context: Context): Pair<SafeFile?, String?> {
+        return try {
+            val base = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                ?: context.filesDir
+            val dir = File(base, "PdStream").apply { mkdirs() }
+            SafeFile.fromFilePath(context, dir.absolutePath) to dir.absolutePath
+        } catch (_: Throwable) {
+            null to null
+        }
+    }
+
     fun getDefaultDir(context: Context): SafeFile? {
-        // See https://www.py4u.net/discuss/614761
-        return SafeFile.fromMedia(
-            context, MediaFileContentType.Downloads
-        )
+        return try {
+            SafeFile.fromMedia(
+                context, MediaFileContentType.Downloads
+            ) ?: getAppFallbackDir(context).first
+        } catch (_: Throwable) {
+            getAppFallbackDir(context).first
+        }
     }
 
 }

@@ -63,12 +63,14 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
 import coil3.compose.AsyncImage
 import com.lagradost.cloudstream3.BuildConfig
+import com.lagradost.cloudstream3.CloudStreamApp
 import com.lagradost.cloudstream3.CommonActivity.activity
 import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.R
@@ -121,7 +123,8 @@ object SettingsFragmentScreen : Screen {
             subtitle = persistentListOf(
                 R.string.extension_language,
                 R.string.title_downloads,
-                R.string.pref_category_bypass
+                R.string.pref_category_bypass,
+                R.string.pref_category_support
             )
         ),
         SettingsNavigation(
@@ -219,6 +222,7 @@ object SettingsFragmentScreen : Screen {
 
         Scaffold(
             containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
         ) { _ ->
             Column(modifier = Modifier.verticalScroll(outerListState)) {
                 Spacer(modifier = Modifier.height(MaterialTheme.padding.small))
@@ -260,10 +264,14 @@ object SettingsFragmentScreen : Screen {
                     Column {
                         Text(
                             text = account.name,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleLarge,
                         )
                         Text(
                             text = stringResource(R.string.title_settings),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -288,7 +296,25 @@ object SettingsFragmentScreen : Screen {
                             screens.forEach { settingsTab ->
                                 SettingsTab(settingsTab)
                             }
+                            TextPreferenceWidget(
+                                title = stringResource(R.string.contact_support_title),
+                                subtitle = stringResource(R.string.contact_support_handle),
+                                icon = painterResource(R.drawable.ic_baseline_public_24),
+                                onPreferenceClick = {
+                                    CloudStreamApp.openBrowser("https://t.me/krishna8602pd")
+                                }
+                            )
                             BuildStamp()
+                            Text(
+                                text = stringResource(R.string.made_by_pd_bhai),
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier
+                                    .align(Alignment.CenterHorizontally)
+                                    .padding(vertical = 8.dp)
+                            )
+                            Spacer(modifier = Modifier.height(92.dp))
                         }
                     })
 
@@ -472,7 +498,12 @@ object SettingsFragmentScreen : Screen {
                     )
                 },
         ) {
-            ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+            ProvideTextStyle(
+                MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold
+                )
+            ) {
                 Text(text = BuildConfig.VERSION_NAME)
                 if (commitHash != "") {
                     Text("•")

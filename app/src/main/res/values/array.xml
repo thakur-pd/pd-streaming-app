@@ -257,7 +257,7 @@
     </array>
 
     <string-array name="themes_overlay_names">
-        <item>Liquid Ice</item>
+        <item>Netflix Red</item>
         <item>Normal</item>
         <item>Dandelion Yellow</item>
         <item>Carnation Pink</item>
@@ -308,7 +308,7 @@
     </string-array>
 
     <string-array name="themes_names">
-        <item>Liquid Glass</item>
+        <item>Netflix Black &amp; Red</item>
         <item>Dark</item>
         <item>Gray</item>
         <item>Amoled</item>
