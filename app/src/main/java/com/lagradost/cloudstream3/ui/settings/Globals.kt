@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
 import androidx.preference.PreferenceManager
+import com.lagradost.cloudstream3.BuildConfig
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream4.compose.DeviceLayout.Companion.isAutoTv
 
@@ -23,11 +24,11 @@ object Globals {
 
     fun Context.updateTv() {
         layoutId = when (getLayoutInt()) {
-            -1 -> if (isAutoTv(this)) TV else PHONE
+            -1 -> if (BuildConfig.IS_TV_DEFAULT || isAutoTv(this)) TV else PHONE
             0 -> PHONE
             1 -> TV
             2 -> EMULATOR
-            else -> PHONE
+            else -> if (BuildConfig.IS_TV_DEFAULT) TV else PHONE
         }
     }
 

@@ -703,6 +703,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                 homeViewModel, accountViewModel
             )
             homeMasterRecycler.setRecycledViewPool(ParentItemAdapter.sharedPool)
+            homeMasterRecycler.setItemViewCacheSize(10)
             homeMasterRecycler.adapter = homeMasterAdapter
 
             homeApiFab.isVisible = isLayout(PHONE)

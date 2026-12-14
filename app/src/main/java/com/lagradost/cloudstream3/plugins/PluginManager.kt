@@ -276,15 +276,25 @@ object PluginManager {
      * DO NOT USE THIS IN A PLUGIN! It may case an infinite recursive loop lagging or crashing everyone's devices.
      * If you use it from a plugin, do not expect a stable jvmName, SO DO NOT USE IT!
      */
+    private const val PD_LAST_PLUGIN_UPDATE_KEY = "pd_last_plugin_update_ms"
+    private const val PD_PLUGIN_UPDATE_INTERVAL_MS = 12L * 60L * 60L * 1000L
+
     @Suppress("FunctionName")
     @InternalAPI
     @Throws
     suspend fun ___DO_NOT_CALL_FROM_A_PLUGIN_updateAllOnlinePluginsAndLoadThem(activity: Activity) {
         assertNonRecursiveCallstack()
 
-        // Load all plugins as fast as possible!
+        // Load all plugins smoothly in background!
         ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(activity)
         afterPluginsLoadedEvent.invoke(false)
+
+        val now = System.currentTimeMillis()
+        val lastCheck = getKey<Long>(PD_LAST_PLUGIN_UPDATE_KEY, 0L) ?: 0L
+        if (now - lastCheck < PD_PLUGIN_UPDATE_INTERVAL_MS) {
+            return
+        }
+        setKey(PD_LAST_PLUGIN_UPDATE_KEY, now)
 
         val urls = (getKey<Array<RepositoryData>>(REPOSITORIES_KEY)
             ?: emptyArray()) + PREBUILT_REPOSITORIES
@@ -638,8 +648,8 @@ object PluginManager {
     suspend fun ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(context: Context) {
         assertNonRecursiveCallstack()
 
-        // Throttle concurrent DEX loading to keep startup smooth without frame drops or OOM spikes.
-        val loadSemaphore = Semaphore(3)
+        // Throttle background DEX loading to keep Home UI & scrolling butter-smooth.
+        val loadSemaphore = Semaphore(2)
         (getPluginsOnline()).toList().amap { pluginData ->
             if (plugins.containsKey(pluginData.filePath)) return@amap
             loadSemaphore.withPermit {
@@ -648,6 +658,7 @@ object PluginManager {
                     File(pluginData.filePath),
                     pluginData
                 )
+                kotlinx.coroutines.yield()
             }
         }
     }

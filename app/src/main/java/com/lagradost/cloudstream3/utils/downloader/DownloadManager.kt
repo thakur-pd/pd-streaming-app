@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.RingtoneManager
 import android.os.Build
 import android.os.Build.VERSION.SDK_INT
 import android.util.Log
@@ -110,6 +111,9 @@ import java.util.concurrent.ConcurrentHashMap
 const val DOWNLOAD_CHANNEL_ID = "cloudstream3.general"
 const val DOWNLOAD_CHANNEL_NAME = "Downloads"
 const val DOWNLOAD_CHANNEL_DESCRIPT = "The download notification channel"
+const val DOWNLOAD_DONE_CHANNEL_ID = "pdstream.download.done"
+const val DOWNLOAD_DONE_CHANNEL_NAME = "Download Alerts"
+const val DOWNLOAD_DONE_CHANNEL_DESCRIPT = "Plays alert sound when a download finishes or fails"
 
 object VideoDownloadManager {
     fun maxConcurrentDownloads(context: Context): Int =
@@ -252,7 +256,18 @@ object VideoDownloadManager {
         this.createNotificationChannel(
             DOWNLOAD_CHANNEL_ID,
             DOWNLOAD_CHANNEL_NAME,
-            DOWNLOAD_CHANNEL_DESCRIPT
+            DOWNLOAD_CHANNEL_DESCRIPT,
+            importance = android.app.NotificationManager.IMPORTANCE_LOW,
+            enableSound = false,
+            enableVibration = false
+        )
+        this.createNotificationChannel(
+            DOWNLOAD_DONE_CHANNEL_ID,
+            DOWNLOAD_DONE_CHANNEL_NAME,
+            DOWNLOAD_DONE_CHANNEL_DESCRIPT,
+            importance = android.app.NotificationManager.IMPORTANCE_HIGH,
+            enableSound = true,
+            enableVibration = true
         )
     }
 
@@ -286,14 +301,25 @@ object VideoDownloadManager {
         try {
             if (total <= 0) return null// crash, invalid data
 
-            val builder = NotificationCompat.Builder(context, DOWNLOAD_CHANNEL_ID)
+            val isAlertState = state == DownloadType.IsDone || state == DownloadType.IsFailed
+            val playSound = isAlertState && PreferenceManager.getDefaultSharedPreferences(context)
+                .getBoolean("download_notification_sound_key", true)
+            val channelId = if (playSound) DOWNLOAD_DONE_CHANNEL_ID else DOWNLOAD_CHANNEL_ID
+
+            val builder = NotificationCompat.Builder(context, channelId)
                 .setAutoCancel(true)
                 .setColorized(true)
-                .setOnlyAlertOnce(true)
-                .setShowWhen(false)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setOnlyAlertOnce(!playSound)
+                .setShowWhen(isAlertState)
+                .setPriority(if (playSound) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
                 .setColor(context.colorFromAttribute(R.attr.colorPrimary))
                 .setContentTitle(ep.mainName)
+                .apply {
+                    if (playSound) {
+                        setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
+                        setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)
+                    }
+                }
                 .setSmallIcon(
                     when (state) {
                         DownloadType.IsDone -> imgDone
@@ -2110,8 +2136,8 @@ object VideoDownloadManager {
             val downloadItem = downloadQueueWrapper.downloadItem ?: return
 
             val generator = RepoLinkGenerator(listOf(downloadItem.episode))
-            val currentLinks = mutableSetOf<ExtractorLink>()
-            val currentSubs = mutableSetOf<SubtitleData>()
+            val currentLinks = java.util.Collections.synchronizedSet(linkedSetOf<ExtractorLink>())
+            val currentSubs = java.util.Collections.synchronizedSet(linkedSetOf<SubtitleData>())
             val meta =
                 getDownloadEpisodeMetadata(
                     downloadItem.episode,
@@ -2154,19 +2180,43 @@ object VideoDownloadManager {
                     })
             }
 
-            // Wait for link loading completion
+            // Fast-start download: don't hang 60s waiting for all 20+ servers or slow 503 mirrors
+            var fastStartTriggered = false
+            val startWaitMs = System.currentTimeMillis()
+            var firstLinkTimeMs: Long? = null
+            while (linkLoadingJob?.isActive == true) {
+                if (isCancelled) break
+                val linkCount = synchronized(currentLinks) { currentLinks.size }
+                if (linkCount > 0 && firstLinkTimeMs == null) {
+                    firstLinkTimeMs = System.currentTimeMillis()
+                }
+                val elapsedSinceFirst = firstLinkTimeMs?.let { System.currentTimeMillis() - it } ?: 0L
+                val totalElapsed = System.currentTimeMillis() - startWaitMs
+                if ((linkCount >= 3 && elapsedSinceFirst >= 1500L) ||
+                    (linkCount >= 1 && elapsedSinceFirst >= 3500L) ||
+                    totalElapsed >= 12000L
+                ) {
+                    fastStartTriggered = true
+                    linkLoadingJob?.cancel("Fast start download once usable links arrived")
+                    break
+                }
+                delay(150L)
+            }
             linkLoadingJob?.join()
 
             // Remove link loading notification
             NotificationManagerCompat.from(context)
                 .cancel(DOWNLOAD_NOTIFICATION_TAG, downloadItem.episode.id)
 
-            if (linkLoadingJob?.isCancelled == true) {
+            val resolvedLinks = synchronized(currentLinks) { currentLinks.toList() }
+            val resolvedSubs = synchronized(currentSubs) { currentSubs.toSet() }
+
+            if (!fastStartTriggered && linkLoadingJob?.isCancelled == true) {
                 // Same as if no links, but no toast.
                 // Cancelled link loading is presumed to be user initiated
                 isCancelled = true
                 return
-            } else if (currentLinks.isEmpty()) {
+            } else if (resolvedLinks.isEmpty()) {
                 main {
                     showToast(
                         R.string.no_links_found_toast,
@@ -2191,14 +2241,14 @@ object VideoDownloadManager {
                 )
             }
 
-            val sortedLinks = currentLinks.sortedBy { link ->
+            val sortedLinks = resolvedLinks.sortedBy { link ->
                 // Negative, because the highest priority should be first
                 -getLinkPriority(profile.id, link)
             }
 
             downloadEpisodeWithLinks(
                 sortedLinks,
-                sortSubs(currentSubs),
+                sortSubs(resolvedSubs),
             )
         }
     }

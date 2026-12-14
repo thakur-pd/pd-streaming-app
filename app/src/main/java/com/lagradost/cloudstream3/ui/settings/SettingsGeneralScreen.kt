@@ -190,6 +190,12 @@ object SettingsGeneralScreen : SearchableSettings {
                         title = stringResource(R.string.concurrent_connections),
                         subtitle = stringResource(R.string.concurrent_connections_settings_des),
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.general.downloadNotificationSound,
+                        title = stringResource(R.string.download_sound_title),
+                        subtitle = stringResource(R.string.download_sound_desc),
+                        icon = painterResource(R.drawable.netflix_download),
+                    ),
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(R.string.battery_dialog_title),
                         icon = painterResource(R.drawable.battery_alert_24px),

@@ -221,6 +221,7 @@ class GeneralPreferences(preferences: PreferenceStore) {
     val bananas = preferences.getInt("benene_count", 0)
     val parallelDownloads = preferences.getInt("download_parallel_key", 6)
     val concurrentConnections = preferences.getInt("download_concurrent_key", 16)
+    val downloadNotificationSound = preferences.getBoolean("download_notification_sound_key", true)
     val batterOptimization = preferences.getBoolean("battery_optimisation_key", false)
 
     /** Please note that it used R.array.dns_pref before, this was a bug and caused this setting to be language sensitive **/

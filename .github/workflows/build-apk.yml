@@ -45,23 +45,23 @@ jobs:
             -storepass pdstreamrelease -keypass pdstreamrelease \
             -dname "CN=Pd Stream, OU=PD Bhai, O=Pd Stream, L=IN, S=IN, C=IN"
 
-      - name: Build Signed Release & Debug APKs
+      - name: Build Signed Phone & TV Release APKs
         run: |
           export RELEASE_KEYSTORE_PATH="$HOME/.android/pdstream-release.keystore"
           export RELEASE_STORE_PASSWORD="pdstreamrelease"
           export RELEASE_KEY_ALIAS="pdstream"
           export RELEASE_KEY_PASSWORD="pdstreamrelease"
           ls -lh "$RELEASE_KEYSTORE_PATH"
-          ./gradlew assembleStableRelease assembleStableDebug
+          ./gradlew assembleStablePhoneRelease assembleStableTvRelease
 
-      - name: Upload Release APK (Signed, Fast, No Debug Lag)
+      - name: Upload Phone Release APK (Signed)
         uses: actions/upload-artifact@v4
         with:
-          name: pd-stream-release-apk
-          path: app/build/outputs/apk/stable/release/*.apk
+          name: pd-stream-phone-release-apk
+          path: app/build/outputs/apk/stablePhone/release/*.apk
 
-      - name: Upload Debug APK
+      - name: Upload Android TV Release APK (Signed)
         uses: actions/upload-artifact@v4
         with:
-          name: pd-streaming-app-debug-apk
-          path: app/build/outputs/apk/stable/debug/*.apk
+          name: pd-stream-tv-release-apk
+          path: app/build/outputs/apk/stableTv/release/*.apk

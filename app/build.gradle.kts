@@ -172,6 +172,7 @@ android {
     }
 
     flavorDimensions.add("state")
+    flavorDimensions.add("device")
     productFlavors {
         create("stable") {
             dimension = "state"
@@ -186,6 +187,15 @@ android {
             }
             versionNameSuffix = "-PRE"
             versionCode = (System.currentTimeMillis() / 60000).toInt()
+        }
+        create("phone") {
+            dimension = "device"
+            buildConfigField("boolean", "IS_TV_DEFAULT", "false")
+        }
+        create("tv") {
+            dimension = "device"
+            applicationIdSuffix = ".tv"
+            buildConfigField("boolean", "IS_TV_DEFAULT", "true")
         }
     }
 
@@ -352,7 +362,7 @@ dokka {
     moduleName = "App"
     dokkaSourceSets {
         configureEach {
-            suppress = name != "prereleaseDebug"
+            suppress = name != "prereleasePhoneDebug"
             analysisPlatform = KotlinPlatform.JVM
             displayName = "JVM"
             documentedVisibilities(

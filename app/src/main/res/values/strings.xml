@@ -757,6 +757,8 @@
     <string name="auto_hindi_audio_desc">Automatically switch to Hindi audio track when available</string>
     <string name="prefer_best_quality_title">Prefer highest video quality</string>
     <string name="prefer_best_quality_desc">Prioritize 1080p/4K and dual-audio Hindi streams automatically</string>
+    <string name="download_sound_title">Download completion sound</string>
+    <string name="download_sound_desc">Play notification alert sound when a download finishes</string>
     <!--confirm exit dialog-->
     <string name="confirm_before_exiting_title">Confirm before exiting</string>
     <string name="confirm_before_exiting_desc">Show dialog before exiting the app</string>

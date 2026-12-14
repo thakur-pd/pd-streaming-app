@@ -14,6 +14,7 @@ import android.database.Cursor
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.RingtoneManager
 import android.media.tv.TvContract.Channels.COLUMN_INTERNAL_PROVIDER_ID
 import android.net.ConnectivityManager
 import android.net.Network
@@ -220,13 +221,27 @@ object AppContextUtils {
     fun Context.createNotificationChannel(
         channelId: String,
         channelName: String,
-        description: String
+        description: String,
+        importance: Int = NotificationManager.IMPORTANCE_DEFAULT,
+        enableSound: Boolean = false,
+        enableVibration: Boolean = false
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val importance = NotificationManager.IMPORTANCE_DEFAULT
             val channel =
                 NotificationChannel(channelId, channelName, importance).apply {
                     this.description = description
+                    if (enableSound) {
+                        val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                        val audioAttributes = AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                        setSound(soundUri, audioAttributes)
+                        enableVibration(enableVibration)
+                    } else {
+                        setSound(null, null)
+                        enableVibration(false)
+                    }
                 }
 
             // Register the channel with the system.

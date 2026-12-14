@@ -195,6 +195,7 @@ import com.lagradost.cloudstream4.theme.CloudStreamTheme
 import com.lagradost.safefile.SafeFile
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -1410,6 +1411,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     val hasExistingOnlinePlugins = PluginManager.getPluginsOnline().isNotEmpty()
                     if (!hasExistingOnlinePlugins) {
                         PluginManager.downloadPrebuiltIndianPluginsIfNeeded(this@MainActivity)
+                    } else {
+                        // Let the active Home site & posters load first at 100% speed before background plugin loading
+                        delay(1500L)
                     }
 
                     if (settingsManager.getBoolean(
@@ -2152,32 +2156,36 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         centerColumn.addView(logoView)
         centerColumn.addView(titleView)
         splashContainer.addView(centerColumn)
+        splashContainer.setOnClickListener {
+            splashContainer.animate().cancel()
+            root.removeView(splashContainer)
+        }
         root.addView(splashContainer)
 
         logoView.animate()
             .alpha(1f)
-            .scaleX(1.06f)
-            .scaleY(1.06f)
-            .setDuration(480L)
-            .setInterpolator(android.view.animation.OvershootInterpolator(1.3f))
+            .scaleX(1.04f)
+            .scaleY(1.04f)
+            .setDuration(240L)
+            .setInterpolator(android.view.animation.OvershootInterpolator(1.2f))
             .withEndAction {
-                logoView.animate().scaleX(1.0f).scaleY(1.0f).setDuration(180L).start()
+                logoView.animate().scaleX(1.0f).scaleY(1.0f).setDuration(100L).start()
             }
             .start()
 
         titleView.animate()
             .alpha(1f)
             .translationY(0f)
-            .setStartDelay(220L)
-            .setDuration(360L)
+            .setStartDelay(90L)
+            .setDuration(180L)
             .start()
 
         splashContainer.animate()
             .alpha(0f)
-            .scaleX(1.12f)
-            .scaleY(1.12f)
-            .setStartDelay(1050L)
-            .setDuration(320L)
+            .scaleX(1.08f)
+            .scaleY(1.08f)
+            .setStartDelay(380L)
+            .setDuration(180L)
             .withEndAction {
                 root.removeView(splashContainer)
             }
