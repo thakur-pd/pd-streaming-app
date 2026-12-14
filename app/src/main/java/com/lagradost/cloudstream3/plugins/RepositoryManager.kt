@@ -110,6 +110,36 @@ object RepositoryManager {
             name = "Mega repository",
             url = "https://raw.githubusercontent.com/self-similarity/MegaRepo/builds/repo.json",
             description = "Mega repository (MegaProvider)"
+        ),
+        RepositoryData(
+            iconUrl = null,
+            name = "Phisher Repo",
+            url = "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+            description = "Phisher extensions repository"
+        ),
+        RepositoryData(
+            iconUrl = null,
+            name = "CNC Repo (All Language)",
+            url = "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json",
+            description = "CNCVerse all-language Indian & global extensions"
+        ),
+        RepositoryData(
+            iconUrl = null,
+            name = "AllForU",
+            url = "https://raw.githubusercontent.com/RVRBEAST76/allforu-repo/builds/repo.json",
+            description = "AllForU streaming extensions"
+        ),
+        RepositoryData(
+            iconUrl = null,
+            name = "Desi Extensions",
+            url = "https://raw.githubusercontent.com/Faisal0786/Desi/main/repo.json",
+            description = "Desi Indian & Hindi extensions"
+        ),
+        RepositoryData(
+            iconUrl = null,
+            name = "PlavioHD",
+            url = "https://raw.githubusercontent.com/kotlinsyd/plaviohd/builds/repo.json",
+            description = "PlavioHD movies & series extensions"
         )
     )
 

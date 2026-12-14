@@ -1,4 +1,4 @@
-name: Build Pd Streaming App APK
+name: Build Pd Stream APK
 
 on:
   push:
@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -27,19 +27,41 @@ jobs:
         run: chmod +x gradlew
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
 
-      - name: Build Debug & Release APKs
-        run: ./gradlew assembleStableDebug assembleStableRelease
+      - name: Restore or create persistent signing keystore
+        id: keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/pdstream-release.keystore
+          key: pd-stream-signing-keystore-v1
+
+      - name: Generate signing keystore if not cached
+        if: steps.keystore.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.android
+          keytool -genkeypair -v -keystore ~/.android/pdstream-release.keystore \
+            -alias pdstream -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass pdstreamrelease -keypass pdstreamrelease \
+            -dname "CN=Pd Stream, OU=PD Bhai, O=Pd Stream, L=IN, S=IN, C=IN"
+
+      - name: Build Signed Release & Debug APKs
+        run: |
+          export RELEASE_KEYSTORE_PATH="$HOME/.android/pdstream-release.keystore"
+          export RELEASE_STORE_PASSWORD="pdstreamrelease"
+          export RELEASE_KEY_ALIAS="pdstream"
+          export RELEASE_KEY_PASSWORD="pdstreamrelease"
+          ls -lh "$RELEASE_KEYSTORE_PATH"
+          ./gradlew assembleStableRelease assembleStableDebug
+
+      - name: Upload Release APK (Signed, Fast, No Debug Lag)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pd-stream-release-apk
+          path: app/build/outputs/apk/stable/release/*.apk
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: pd-streaming-app-debug-apk
           path: app/build/outputs/apk/stable/debug/*.apk
-
-      - name: Upload Release APK (Unsigned)
-        uses: actions/upload-artifact@v4
-        with:
-          name: pd-streaming-app-release-unsigned-apk
-          path: app/build/outputs/apk/stable/release/*.apk

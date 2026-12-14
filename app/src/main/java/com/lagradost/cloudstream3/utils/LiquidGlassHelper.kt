@@ -35,7 +35,7 @@ object LiquidGlassHelper {
         applyRoundedGlassClip(view, 28f)
     }
 
-    fun applyWindowGlassBlur(dialog: Dialog?, blurRadiusPx: Int = 48) {
+    fun applyWindowGlassBlur(dialog: Dialog?, blurRadiusPx: Int = 28) {
         val window = dialog?.window ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             try {

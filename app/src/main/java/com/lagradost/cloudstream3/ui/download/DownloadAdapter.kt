@@ -280,6 +280,7 @@ class DownloadAdapter(
 
             downloadButton.resetView()
             val status = downloadButton.getStatus(data.id, card.currentBytes, card.totalBytes)
+            downloadButton.showPercentageAndSpeed = status != DownloadStatusTell.IsDone
             if (status == DownloadStatusTell.IsDone) {
                 // We do this here instead if we are finished downloading
                 // so that we can use the value from the view model

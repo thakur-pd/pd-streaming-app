@@ -300,9 +300,18 @@ open class PieFetchButton(context: Context, attributeSet: AttributeSet) :
         progressBar.isGone = hide
     }
 
+    override fun setProgress(downloadedBytes: Long, totalBytes: Long) {
+        val wasZeroBytes = isZeroBytes
+        super.setProgress(downloadedBytes, totalBytes)
+        if (wasZeroBytes != isZeroBytes && currentStatus != null) {
+            setStatus(currentStatus)
+        }
+    }
+
     /** Also sets currentStatus */
     override fun setStatus(status: DownloadStatusTell?) {
         currentStatus = status
+        currentMetaData.status = status
 
         // Runs on the main thread, but also instant if it already is.
         if (Looper.getMainLooper().isCurrentThread) {
@@ -327,6 +336,7 @@ open class PieFetchButton(context: Context, attributeSet: AttributeSet) :
         isZeroBytes = true
         doSetProgress = true
         progressBar.progress = 0
+        secondaryProgressBar?.progress = 0
     }
 
     override fun updateViewOnDownload(metadata: DownloadMetadata) {

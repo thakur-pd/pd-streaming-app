@@ -61,7 +61,9 @@ import com.lagradost.cloudstream3.utils.extractorApis
 import com.lagradost.cloudstream3.utils.txt
 import dalvik.system.PathClassLoader
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.io.File
@@ -445,11 +447,25 @@ object PluginManager {
         Log.i(TAG, "Plugin download done!")
     }
 
-    private const val PD_PREBUILT_PLUGINS_SEEDED_KEY = "pd_stream_prebuilt_seeded_v1"
+    private const val PD_PREBUILT_PLUGINS_SEEDED_KEY = "pd_stream_prebuilt_seeded_v2"
+
+    private val PD_PREFERRED_PLUGIN_LANGUAGES = setOf(
+        "en", "hi", "ta", "te", "bn", "ml", "kn", "pa", "mr", "or", "as", "ne", "ur", "all"
+    )
+
+    private fun isPreferredPlugin(sitePlugin: SitePlugin): Boolean {
+        if (sitePlugin.status == PROVIDER_STATUS_DOWN || sitePlugin.url.isBlank()) return false
+        val isNsfw = sitePlugin.tvTypes?.any { it.equals("NSFW", ignoreCase = true) } == true
+        if (isNsfw) return false
+        val lang = sitePlugin.language?.trim()?.lowercase()
+        if (lang.isNullOrBlank()) return true
+        return lang in PD_PREFERRED_PLUGIN_LANGUAGES
+    }
 
     /**
-     * Permanently ensures the built-in Indian repositories (3670 & 3737) are registered
-     * and downloads their plugins once so Indian sites work out-of-the-box.
+     * Permanently ensures all built-in repositories (3670, 3737, Phisher, CNC, AllForU,
+     * Desi Extensions, PlavioHD) are registered and smoothly downloads non-NSFW Indian
+     * and English extensions once so Indian sites work out-of-the-box without lagging the UI.
      */
     @Suppress("FunctionName")
     @InternalAPI
@@ -465,11 +481,14 @@ object PluginManager {
 
         val onlinePlugins = prebuiltRepos.amap { repo ->
             getRepoPlugins(repo)?.toList() ?: emptyList()
-        }.flatten().distinctBy { it.plugin.url }
+        }.flatten()
+            .filter { isPreferredPlugin(it.plugin) }
+            .distinctBy { it.plugin.internalName.lowercase() }
 
         if (onlinePlugins.isEmpty()) return
 
         val downloaded = mutableListOf<String>()
+        val downloadSemaphore = Semaphore(4)
         onlinePlugins.amap { onlineData ->
             val sitePlugin = onlineData.plugin
             if (sitePlugin.url.isBlank()) return@amap
@@ -478,27 +497,31 @@ object PluginManager {
                 sitePlugin.internalName,
                 onlineData.repositoryData.url
             )
-            val success = if (targetFile.exists()) {
-                loadPlugin(
-                    activity,
-                    targetFile,
-                    PluginData(
-                        internalName = sitePlugin.internalName,
-                        url = sitePlugin.url,
-                        isOnline = true,
-                        filePath = targetFile.absolutePath,
-                        version = sitePlugin.version
-                    )
-                )
-            } else {
-                downloadPlugin(
-                    activity,
-                    sitePlugin.url,
-                    sitePlugin.fileHash,
-                    sitePlugin.internalName,
-                    onlineData.repositoryData.url,
+            val success = downloadSemaphore.withPermit {
+                if (plugins.containsKey(targetFile.absolutePath)) {
                     true
-                )
+                } else if (targetFile.exists()) {
+                    loadPlugin(
+                        activity,
+                        targetFile,
+                        PluginData(
+                            internalName = sitePlugin.internalName,
+                            url = sitePlugin.url,
+                            isOnline = true,
+                            filePath = targetFile.absolutePath,
+                            version = sitePlugin.version
+                        )
+                    )
+                } else {
+                    downloadPlugin(
+                        activity,
+                        sitePlugin.url,
+                        sitePlugin.fileHash,
+                        sitePlugin.internalName,
+                        onlineData.repositoryData.url,
+                        true
+                    )
+                }
             }
             if (success) {
                 synchronized(downloaded) {
@@ -545,13 +568,17 @@ object PluginManager {
     suspend fun ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(context: Context) {
         assertNonRecursiveCallstack()
 
-        // Load all plugins as fast as possible!
+        // Throttle concurrent DEX loading to keep startup smooth without frame drops or OOM spikes.
+        val loadSemaphore = Semaphore(3)
         (getPluginsOnline()).toList().amap { pluginData ->
-            loadPlugin(
-                context,
-                File(pluginData.filePath),
-                pluginData
-            )
+            if (plugins.containsKey(pluginData.filePath)) return@amap
+            loadSemaphore.withPermit {
+                loadPlugin(
+                    context,
+                    File(pluginData.filePath),
+                    pluginData
+                )
+            }
         }
     }
 

@@ -22,9 +22,12 @@ import com.lagradost.cloudstream3.ui.download.DownloadClickEvent
 import com.lagradost.cloudstream3.ui.download.queue.DownloadQueueAdapter.Companion.DOWNLOAD_SEPARATOR_TAG
 import com.lagradost.cloudstream3.utils.AppContextUtils.getNameFull
 import com.lagradost.cloudstream3.utils.DOWNLOAD_EPISODE_CACHE
+import com.lagradost.cloudstream3.utils.DOWNLOAD_HEADER_CACHE
 import com.lagradost.cloudstream3.utils.DataStore.getFolderName
 import com.lagradost.cloudstream3.utils.DataStore.getKey
+import com.lagradost.cloudstream3.utils.ImageLoader.loadImage
 import com.lagradost.cloudstream3.utils.UIHelper.popupMenuNoIcons
+import com.lagradost.cloudstream3.utils.getImageFromDrawable
 import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
 import com.lagradost.cloudstream3.utils.downloader.DownloadObjects.DownloadQueueWrapper
 import com.lagradost.cloudstream3.utils.downloader.DownloadQueueManager
@@ -109,18 +112,43 @@ class DownloadQueueAdapter(val fragment: Fragment) : BaseAdapter<DownloadAdapter
             separatorHolder.isGone = true
             downloadChildEpisodeHolder.isGone = false
 
-            // Only set the child-text if child and parent are not the same
-            // This prevents setting movie titles twice
-            if (queueWrapper.id != queueWrapper.parentId) {
-                val mainName = queueWrapper.downloadItem?.resultName ?: queueWrapper.resumePackage?.item?.ep?.mainName
-                downloadChildEpisodeTextExtra.text = mainName
+            val headerCached = getKey<DownloadObjects.DownloadHeaderCached>(
+                DOWNLOAD_HEADER_CACHE,
+                queueWrapper.parentId.toString()
+            )
+            val posterUrl = queueWrapper.downloadItem?.resultPoster
+                ?: queueWrapper.resumePackage?.item?.ep?.poster
+                ?: headerCached?.poster
+            if (!posterUrl.isNullOrBlank()) {
+                val logoFallback = getImageFromDrawable(context, R.drawable.pd_stream_logo_splash)
+                downloadQueuePoster.loadImage(posterUrl) {
+                    placeholder(logoFallback)
+                    error(logoFallback)
+                    fallback(logoFallback)
+                }
             } else {
-                downloadChildEpisodeTextExtra.text = null
+                downloadQueuePoster.setImageResource(R.drawable.pd_stream_logo_splash)
             }
 
+            val sourceName = queueWrapper.downloadItem?.apiName
+                ?: queueWrapper.resumePackage?.item?.ep?.sourceApiName
+                ?: headerCached?.apiName
+            val mainName = if (queueWrapper.id != queueWrapper.parentId) {
+                queueWrapper.downloadItem?.resultName ?: queueWrapper.resumePackage?.item?.ep?.mainName
+            } else null
+
+            downloadChildEpisodeTextExtra.text = listOfNotNull(
+                mainName?.takeIf { it.isNotBlank() },
+                sourceName?.takeIf { it.isNotBlank() }
+            ).joinToString(" • ").ifBlank { null }
             downloadChildEpisodeTextExtra.isGone = downloadChildEpisodeTextExtra.text.isNullOrBlank()
 
             val status = VideoDownloadManager.downloadStatus[queueWrapper.id]
+                ?: if (queueWrapper.isCurrentlyDownloading()) {
+                    VideoDownloadManager.DownloadType.IsDownloading
+                } else {
+                    VideoDownloadManager.DownloadType.IsPending
+                }
 
             downloadButton.setOnClickListener { view ->
                 val episodeCached =
@@ -191,6 +219,9 @@ class DownloadQueueAdapter(val fragment: Fragment) : BaseAdapter<DownloadAdapter
             }
 
             downloadButton.resetView()
+            downloadButton.progressText = downloadQueueProgressText
+            downloadButton.secondaryProgressBar = downloadQueueProgressBar
+            downloadButton.showPercentageAndSpeed = true
             downloadButton.setStatus(status)
             downloadButton.setPersistentId(queueWrapper.id)
 

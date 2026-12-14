@@ -105,6 +105,7 @@ import kotlinx.coroutines.withContext
 import java.io.Closeable
 import java.io.IOException
 import java.io.OutputStream
+import java.util.concurrent.ConcurrentHashMap
 
 const val DOWNLOAD_CHANNEL_ID = "cloudstream3.general"
 const val DOWNLOAD_CHANNEL_NAME = "Downloads"
@@ -113,11 +114,11 @@ const val DOWNLOAD_CHANNEL_DESCRIPT = "The download notification channel"
 object VideoDownloadManager {
     fun maxConcurrentDownloads(context: Context): Int =
         PreferenceManager.getDefaultSharedPreferences(context)
-            ?.getInt(context.getString(R.string.download_parallel_key), 3) ?: 3
+            ?.getInt(context.getString(R.string.download_parallel_key), 4) ?: 4
 
     private fun maxConcurrentConnections(context: Context): Int =
         PreferenceManager.getDefaultSharedPreferences(context)
-            ?.getInt(context.getString(R.string.download_concurrent_key), 3) ?: 3
+            ?.getInt(context.getString(R.string.download_concurrent_key), 8) ?: 8
 
     private val _currentDownloads: MutableStateFlow<Set<Int>> = MutableStateFlow(emptySet())
     val currentDownloads: StateFlow<Set<Int>> = _currentDownloads
@@ -235,6 +236,8 @@ object VideoDownloadManager {
 //    private const val KEY_RESUME_QUEUE_PACKAGES = "download_q_resume"
 
     val downloadStatus = HashMap<Int, DownloadType>()
+    val downloadSpeed = ConcurrentHashMap<Int, Long>()
+    val downloadProgress = ConcurrentHashMap<Int, Pair<Long, Long>>()
     val downloadStatusEvent = Event<Pair<Int, DownloadType>>()
     val downloadDeleteEvent = Event<Int>()
     val downloadEvent = Event<Pair<Int, DownloadActionType>>()
@@ -786,6 +789,13 @@ object VideoDownloadManager {
                 // push all events, this *should* not crash, TODO MUTEX?
                 if (id != null) {
                     downloadStatus[id] = type
+                    if (internalType == DownloadType.IsStopped || internalType == DownloadType.IsFailed || internalType == DownloadType.IsDone) {
+                        downloadSpeed.remove(id)
+                        downloadProgress.remove(id)
+                    } else {
+                        downloadSpeed[id] = if (type == DownloadType.IsDownloading) bytesPerSecond else 0L
+                        downloadProgress[id] = bytesDownloaded to bytes
+                    }
                     downloadProgressEvent(Triple(id, bytesDownloaded, bytes))
                     downloadStatusEvent(id to type)
                 }
@@ -939,10 +949,10 @@ object VideoDownloadManager {
         headers: Map<String, String>,
         referer: String,
         startByte: Long,
-        /** how many bytes every connection should be, by default it is 10 MiB */
-        chuckSize: Long = (1 shl 20) * 10,
-        /** maximum bytes in the buffer that responds */
-        bufferSize: Int = DEFAULT_BUFFER_SIZE,
+        /** how many bytes every connection should be, 4 MiB for faster parallel saturation */
+        chuckSize: Long = (1 shl 20) * 4,
+        /** maximum bytes in the buffer that responds (128 KB for high throughput) */
+        bufferSize: Int = 131072,
         /** how many bytes bytes it should require to use the parallel downloader instead,
          * if we download a very small file we don't want it parallel */
         maximumSmallSize: Long = chuckSize * 2
@@ -1064,7 +1074,7 @@ object VideoDownloadManager {
         tryResume: Boolean,
         parentId: Int?,
         createNotificationCallback: (CreateNotificationMetadata) -> Unit,
-        parallelConnections: Int = 3,
+        parallelConnections: Int = 8,
         /** how many bytes a valid file must be in bytes,
          * this should be different for subtitles and video */
         minimumSize: Long = 100
@@ -1328,7 +1338,7 @@ object VideoDownloadManager {
         parentId: Int?,
         startIndex: Int?,
         createNotificationCallback: (CreateNotificationMetadata) -> Unit,
-        parallelConnections: Int = 3
+        parallelConnections: Int = 8
     ): DownloadStatus = withContext(Dispatchers.IO) {
         if (parallelConnections < 1) return@withContext DownloadStatus.InvalidInput
 

@@ -4,6 +4,7 @@ import android.content.Context
 import android.text.format.Formatter.formatShortFileSize
 import android.util.AttributeSet
 import android.widget.FrameLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.annotation.LayoutRes
 import androidx.core.view.isVisible
@@ -35,6 +36,8 @@ abstract class BaseFetchButton(context: Context, attributeSet: AttributeSet) :
 
     lateinit var progressBar: ContentLoadingProgressBar
     var progressText: TextView? = null
+    var secondaryProgressBar: ProgressBar? = null
+    var showPercentageAndSpeed: Boolean = false
 
     /* val gid: String? get() = sessionIdToGid[persistentId]
 
@@ -63,6 +66,8 @@ abstract class BaseFetchButton(context: Context, attributeSet: AttributeSet) :
     open fun resetViewData() {
         // lastRequest = null
         progressText = null
+        secondaryProgressBar = null
+        showPercentageAndSpeed = false
         isZeroBytes = true
         doSetProgress = true
         persistentId = null
@@ -71,9 +76,39 @@ abstract class BaseFetchButton(context: Context, attributeSet: AttributeSet) :
     var currentMetaData: DownloadMetadata =
         DownloadMetadata(0, 0, 0, null)
 
+    protected fun updateQueueStatusPlaceholder() {
+        if (!showPercentageAndSpeed) return
+        progressText?.apply {
+            isVisible = true
+            text = when (currentMetaData.status) {
+                DownloadStatusTell.IsPaused -> "0% • Paused"
+                DownloadStatusTell.IsFailed -> context.getString(R.string.download_failed)
+                DownloadStatusTell.IsDone -> context.getString(R.string.download_done)
+                else -> "0% • Preparing..."
+            }
+        }
+        secondaryProgressBar?.apply {
+            isVisible = true
+            max = 10000
+            if (currentMetaData.downloadedLength == 0L) {
+                progress = 0
+            }
+        }
+    }
+
     fun setPersistentId(id: Int) {
         persistentId = id
         currentMetaData.id = id
+        currentMetaData.status = VideoDownloadManager.downloadStatus[id] ?: currentMetaData.status
+
+        val liveProgress = VideoDownloadManager.downloadProgress[id]
+        if (liveProgress != null && liveProgress.first > 0L) {
+            currentMetaData.downloadedLength = liveProgress.first
+            currentMetaData.totalLength = liveProgress.second
+            setProgress(liveProgress.first, liveProgress.second)
+        } else if (showPercentageAndSpeed) {
+            updateQueueStatusPlaceholder()
+        }
 
         if (!doSetProgress) return
         val appContext = context.applicationContext
@@ -81,9 +116,11 @@ abstract class BaseFetchButton(context: Context, attributeSet: AttributeSet) :
         ioSafe {
             val savedData = VideoDownloadManager.getDownloadFileInfo(appContext, id)
             mainWork {
+                if (persistentId != id) return@mainWork
                 if (savedData != null) {
-                    val downloadedBytes = savedData.fileLength
-                    val totalBytes = savedData.totalBytes
+                    val live = VideoDownloadManager.downloadProgress[id]
+                    val downloadedBytes = maxOf(savedData.fileLength, live?.first ?: 0L)
+                    val totalBytes = maxOf(savedData.totalBytes, live?.second ?: 0L)
 
                     setProgress(downloadedBytes, totalBytes)
                     applyMetaData(id, downloadedBytes, totalBytes)
@@ -116,12 +153,22 @@ abstract class BaseFetchButton(context: Context, attributeSet: AttributeSet) :
 
     open fun setProgress(downloadedBytes: Long, totalBytes: Long) {
         isZeroBytes = downloadedBytes == 0L
+        currentMetaData.downloadedLength = downloadedBytes
+        currentMetaData.totalLength = totalBytes
         progressBar.post {
             val steps = 10000L
             progressBar.max = steps.toInt()
             // div by zero error and 1 byte off is ok impo
 
-            val progress = (downloadedBytes * steps / (totalBytes + 1L)).toInt()
+            val progress = if (totalBytes > 0L) {
+                ((downloadedBytes * steps) / (totalBytes + 1L)).toInt().coerceIn(0, steps.toInt())
+            } else 0
+
+            secondaryProgressBar?.let { bar ->
+                bar.max = steps.toInt()
+                bar.progress = progress
+                bar.isVisible = showPercentageAndSpeed || progress > 0
+            }
 
             val animation = ProgressBarAnimation(
                 progressBar,
@@ -137,17 +184,38 @@ abstract class BaseFetchButton(context: Context, attributeSet: AttributeSet) :
             }
 
             if (isZeroBytes) {
-                progressText?.isVisible = false
+                if (showPercentageAndSpeed) {
+                    updateQueueStatusPlaceholder()
+                } else {
+                    progressText?.isVisible = false
+                }
             } else {
                 if (doSetProgress) {
                     progressText?.apply {
+                        isVisible = true
                         val currentFormattedSizeString =
                             formatShortFileSize(context, downloadedBytes)
-                        val totalFormattedSizeString = formatShortFileSize(context, totalBytes)
-                        text =
-                                // if (isTextPercentage) "%d%%".format(setCurrentBytes * 100L / setTotalBytes) else
+                        val totalFormattedSizeString =
+                            if (totalBytes > 0L) formatShortFileSize(context, totalBytes) else "?"
+                        val sizeText =
                             context?.getString(R.string.download_size_format)
                                 ?.format(currentFormattedSizeString, totalFormattedSizeString)
+                                ?: "$currentFormattedSizeString / $totalFormattedSizeString"
+                        if (showPercentageAndSpeed) {
+                            val pct = if (totalBytes > 0L) {
+                                ((downloadedBytes * 100L) / totalBytes).coerceIn(0L, 100L)
+                            } else 0L
+                            val speedBps = persistentId?.let { VideoDownloadManager.downloadSpeed[it] } ?: 0L
+                            val speedSuffix = when {
+                                speedBps > 0L && currentMetaData.status == DownloadStatusTell.IsDownloading ->
+                                    " • ${formatShortFileSize(context, speedBps)}/s"
+                                currentMetaData.status == DownloadStatusTell.IsPaused -> " • Paused"
+                                else -> ""
+                            }
+                            text = if (totalBytes > 0L) "$pct% • $sizeText$speedSuffix" else "$sizeText$speedSuffix"
+                        } else {
+                            text = sizeText
+                        }
                     }
                 }
             }
@@ -161,6 +229,11 @@ abstract class BaseFetchButton(context: Context, attributeSet: AttributeSet) :
         if (id == persistentId) {
             currentMetaData.status = status
             setStatus(status)
+            if (isZeroBytes && showPercentageAndSpeed) {
+                progressBar.post { updateQueueStatusPlaceholder() }
+            } else if (!isZeroBytes && showPercentageAndSpeed) {
+                setProgress(currentMetaData.downloadedLength, currentMetaData.totalLength)
+            }
         }
     }
 
