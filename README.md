@@ -15,8 +15,8 @@
 ## Download
 
 - **Official Cloudflare Download Website (Pd Stream Phone, TV & Pd Music)**: https://pd.bhai-stream.workers.dev/
-- **Phone APK (v3.3.1)**: https://github.com/thakur-pd/pd-streaming-app/releases/download/v3.3.1/Pd-Stream-Phone-v3.3.1.apk
-- **Android TV APK (v3.3.1)**: https://github.com/thakur-pd/pd-streaming-app/releases/download/v3.3.1/Pd-Stream-TV-v3.3.1.apk
+- **Phone APK (v3.3.2)**: https://github.com/thakur-pd/pd-streaming-app/releases/download/v3.3.2/Pd-Stream-Phone-v3.3.2.apk
+- **Android TV APK (v3.3.2)**: https://github.com/thakur-pd/pd-streaming-app/releases/download/v3.3.2/Pd-Stream-TV-v3.3.2.apk
 - **All Releases**: https://github.com/thakur-pd/pd-streaming-app/releases/latest
 
 ---
