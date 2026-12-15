@@ -1401,43 +1401,59 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             }
         } else if (lastError == null) {
             ioSafe {
-                DataStoreHelper.currentHomePage?.let { homeApi ->
-                    mainPluginsLoadedEvent.invoke(loadSinglePlugin(this@MainActivity, homeApi))
-                } ?: run {
+                try {
+                    DataStoreHelper.currentHomePage?.let { homeApi ->
+                        mainPluginsLoadedEvent.invoke(loadSinglePlugin(this@MainActivity, homeApi))
+                    } ?: run {
+                        mainPluginsLoadedEvent.invoke(false)
+                    }
+                } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) throw t
+                    logError(t)
                     mainPluginsLoadedEvent.invoke(false)
                 }
 
                 ioSafe {
-                    val hasExistingOnlinePlugins = PluginManager.getPluginsOnline().isNotEmpty()
-                    if (!hasExistingOnlinePlugins) {
-                        PluginManager.downloadPrebuiltIndianPluginsIfNeeded(this@MainActivity)
-                    } else {
-                        // Let the active Home site & posters load first at 100% speed before background plugin loading
-                        delay(1500L)
-                    }
+                    try {
+                        val hasExistingOnlinePlugins = PluginManager.getPluginsOnline().isNotEmpty()
+                        if (!hasExistingOnlinePlugins) {
+                            PluginManager.downloadPrebuiltIndianPluginsIfNeeded(this@MainActivity)
+                        } else {
+                            // Let the active Home site & posters load first at 100% speed before background plugin loading
+                            delay(1500L)
+                        }
 
-                    if (settingsManager.getBoolean(
-                            getString(R.string.auto_update_plugins_key),
-                            true
-                        )
-                    ) {
-                        PluginManager.___DO_NOT_CALL_FROM_A_PLUGIN_updateAllOnlinePluginsAndLoadThem(
-                            this@MainActivity
-                        )
-                    } else {
-                        ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(this@MainActivity)
-                    }
+                        if (settingsManager.getBoolean(
+                                getString(R.string.auto_update_plugins_key),
+                                true
+                            )
+                        ) {
+                            PluginManager.___DO_NOT_CALL_FROM_A_PLUGIN_updateAllOnlinePluginsAndLoadThem(
+                                this@MainActivity
+                            )
+                        } else {
+                            ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(this@MainActivity)
+                        }
 
-                    if (hasExistingOnlinePlugins) {
-                        PluginManager.downloadPrebuiltIndianPluginsIfNeeded(this@MainActivity)
+                        if (hasExistingOnlinePlugins) {
+                            PluginManager.downloadPrebuiltIndianPluginsIfNeeded(this@MainActivity)
+                        }
+                    } catch (t: Throwable) {
+                        if (t is kotlinx.coroutines.CancellationException) throw t
+                        logError(t)
                     }
                 }
 
                 ioSafe {
-                    PluginManager.___DO_NOT_CALL_FROM_A_PLUGIN_loadAllLocalPlugins(
-                        this@MainActivity,
-                        false
-                    )
+                    try {
+                        PluginManager.___DO_NOT_CALL_FROM_A_PLUGIN_loadAllLocalPlugins(
+                            this@MainActivity,
+                            false
+                        )
+                    } catch (t: Throwable) {
+                        if (t is kotlinx.coroutines.CancellationException) throw t
+                        logError(t)
+                    }
                 }
 
 // Add your channel creation here
@@ -1705,9 +1721,12 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         SearchResultBuilder.updateCache(this)
 
         ioSafe {
-            initAll()
-            // No duplicates (which can happen by registerMainAPI)
-            apis = allProviders.distinctBy { it }
+            safe {
+                initAll()
+                // No duplicates (which can happen by registerMainAPI)
+                val uniqueApis = allProviders.withLock { allProviders.distinctBy { it } }
+                apis = uniqueApis
+            }
         }
 
         //  val navView: BottomNavigationView = findViewById(R.id.nav_view)
@@ -2048,13 +2067,15 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         }
 
         main {
-            val channelId =
-                TvChannelUtils.getChannelId(this@MainActivity, getString(R.string.app_name))
-            if (channelId == null) {
-                Log.d("TvChannel", "Channel not found, creating")
-                TvChannelUtils.createTvChannel(this@MainActivity)
-            } else {
-                Log.d("TvChannel", "Channel ID: $channelId")
+            safe {
+                val channelId =
+                    TvChannelUtils.getChannelId(this@MainActivity, getString(R.string.app_name))
+                if (channelId == null) {
+                    Log.d("TvChannel", "Channel not found, creating")
+                    TvChannelUtils.createTvChannel(this@MainActivity)
+                } else {
+                    Log.d("TvChannel", "Channel ID: $channelId")
+                }
             }
         }
 
@@ -2103,7 +2124,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     }
 
     private fun playNetflixSplashIntroIfNeeded() {
-        if (hasPlayedSplashIntro) return
+        if (hasPlayedSplashIntro || isFinishing || isDestroyed) return
         val root = binding?.homeRoot as? ViewGroup ?: return
         hasPlayedSplashIntro = true
 
@@ -2158,7 +2179,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         splashContainer.addView(centerColumn)
         splashContainer.setOnClickListener {
             splashContainer.animate().cancel()
-            root.removeView(splashContainer)
+            safe { (splashContainer.parent as? ViewGroup)?.removeView(splashContainer) }
         }
         root.addView(splashContainer)
 
@@ -2187,7 +2208,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             .setStartDelay(380L)
             .setDuration(180L)
             .withEndAction {
-                root.removeView(splashContainer)
+                safe { (splashContainer.parent as? ViewGroup)?.removeView(splashContainer) }
             }
             .start()
     }

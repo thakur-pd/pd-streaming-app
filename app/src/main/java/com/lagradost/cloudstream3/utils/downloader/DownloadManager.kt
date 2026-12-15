@@ -316,8 +316,12 @@ object VideoDownloadManager {
                 .setContentTitle(ep.mainName)
                 .apply {
                     if (playSound) {
-                        setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
-                        setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)
+                        try {
+                            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                            if (soundUri != null) setSound(soundUri)
+                            setDefaults(NotificationCompat.DEFAULT_SOUND)
+                        } catch (_: Throwable) {
+                        }
                     }
                 }
                 .setSmallIcon(

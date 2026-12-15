@@ -52,7 +52,18 @@ jobs:
           export RELEASE_KEY_ALIAS="pdstream"
           export RELEASE_KEY_PASSWORD="pdstreamrelease"
           ls -lh "$RELEASE_KEYSTORE_PATH"
-          ./gradlew assembleStablePhoneRelease assembleStableTvRelease
+          ./gradlew testStablePhoneDebugUnitTest assembleStablePhoneRelease assembleStableTvRelease
+
+      - name: Verify APK Signatures, Alignment & Manifests
+        run: |
+          BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -n 1)
+          echo "Using build-tools: $BUILD_TOOLS_DIR"
+          for apk in app/build/outputs/apk/stablePhone/release/*.apk app/build/outputs/apk/stableTv/release/*.apk; do
+            echo "=== Verifying $apk ==="
+            "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$apk"
+            "$BUILD_TOOLS_DIR/zipalign" -c 4 "$apk"
+            "$BUILD_TOOLS_DIR/aapt2" dump badging "$apk" | head -n 12
+          done
 
       - name: Upload Phone Release APK (Signed)
         uses: actions/upload-artifact@v4

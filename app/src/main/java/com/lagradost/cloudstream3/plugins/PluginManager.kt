@@ -463,9 +463,14 @@ object PluginManager {
     }
 
     private const val PD_PREBUILT_PLUGINS_SEEDED_KEY = "pd_stream_prebuilt_seeded_v2"
+    private const val PD_MAX_AUTO_LOAD_PLUGINS = 45
 
     private val PD_PREFERRED_PLUGIN_LANGUAGES = setOf(
         "en", "hi", "ta", "te", "bn", "ml", "kn", "pa", "mr", "or", "as", "ne", "ur", "all"
+    )
+
+    private val PD_INDIAN_LANGUAGES = setOf(
+        "hi", "ta", "te", "bn", "ml", "kn", "pa", "mr", "or", "as", "ne", "ur"
     )
 
     private fun isPreferredPlugin(sitePlugin: SitePlugin): Boolean {
@@ -490,10 +495,13 @@ object PluginManager {
         "plavio"
     )
 
+    private val dexLoadSemaphore = Semaphore(1)
+
     private suspend fun installOrLoadOnlinePlugin(
         activity: Activity,
         onlineData: PluginWrapper,
-        semaphore: Semaphore
+        downloadSemaphore: Semaphore,
+        shouldLoadPlugin: Boolean = true
     ): Boolean {
         val sitePlugin = onlineData.plugin
         if (sitePlugin.url.isBlank()) return false
@@ -502,31 +510,56 @@ object PluginManager {
             sitePlugin.internalName,
             onlineData.repositoryData.url
         )
-        return semaphore.withPermit {
-            if (plugins.containsKey(targetFile.absolutePath)) {
-                true
-            } else if (targetFile.exists()) {
-                loadPlugin(
-                    activity,
-                    targetFile,
-                    PluginData(
+        return try {
+            downloadSemaphore.withPermit {
+                val alreadyLoaded = synchronized(plugins) { plugins.containsKey(targetFile.absolutePath) }
+                if (alreadyLoaded) {
+                    true
+                } else if (targetFile.exists()) {
+                    val data = PluginData(
                         internalName = sitePlugin.internalName,
                         url = sitePlugin.url,
                         isOnline = true,
                         filePath = targetFile.absolutePath,
                         version = sitePlugin.version
                     )
-                )
-            } else {
-                downloadPlugin(
-                    activity,
-                    sitePlugin.url,
-                    sitePlugin.fileHash,
-                    sitePlugin.internalName,
-                    onlineData.repositoryData.url,
-                    true
-                )
+                    if (shouldLoadPlugin) {
+                        dexLoadSemaphore.withPermit {
+                            loadPlugin(activity, targetFile, data)
+                        }
+                    } else {
+                        setPluginData(data)
+                        true
+                    }
+                } else {
+                    val downloadedFile = downloadPluginToFile(
+                        activity,
+                        sitePlugin.url,
+                        targetFile,
+                        sitePlugin.fileHash
+                    ) ?: return@withPermit false
+                    val data = PluginData(
+                        internalName = sitePlugin.internalName,
+                        url = sitePlugin.url,
+                        isOnline = true,
+                        filePath = downloadedFile.absolutePath,
+                        version = sitePlugin.version
+                    )
+                    if (shouldLoadPlugin) {
+                        dexLoadSemaphore.withPermit {
+                            unloadPlugin(targetFile.absolutePath)
+                            loadPlugin(activity, downloadedFile, data)
+                        }
+                    } else {
+                        setPluginData(data)
+                        true
+                    }
+                }
             }
+        } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
+            logError(t)
+            false
         }
     }
 
@@ -556,7 +589,8 @@ object PluginManager {
     /**
      * Permanently ensures all built-in repositories (3670, 3737, Phisher, CNC, AllForU,
      * Desi Extensions, PlavioHD) are registered and smoothly downloads non-NSFW Indian
-     * and English extensions in two waves so Home opens a working provider within seconds.
+     * and English extensions in two waves so Home opens a working provider within seconds
+     * without overloading memory/ART with hundreds of simultaneous DEX loads.
      */
     @Suppress("FunctionName")
     @InternalAPI
@@ -569,11 +603,17 @@ object PluginManager {
             if (prebuiltRepos.isEmpty()) return
 
             prebuiltRepos.forEach { repo ->
-                RepositoryManager.addRepository(repo)
+                safe { RepositoryManager.addRepository(repo) }
             }
 
             val onlinePlugins = prebuiltRepos.amap { repo ->
-                getRepoPlugins(repo)?.toList() ?: emptyList()
+                try {
+                    getRepoPlugins(repo)?.toList() ?: emptyList()
+                } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) throw t
+                    logError(t)
+                    emptyList()
+                }
             }.flatten()
                 .filter { isPreferredPlugin(it.plugin) }
                 .distinctBy { it.plugin.internalName.lowercase() }
@@ -581,9 +621,9 @@ object PluginManager {
             if (onlinePlugins.isEmpty()) return
 
             val downloaded = mutableListOf<String>()
-            val downloadSemaphore = Semaphore(4)
+            val downloadSemaphore = Semaphore(3)
 
-            val (starterPlugins, remainingPlugins) = onlinePlugins.partition { onlineData ->
+            val (starterPlugins, rawRemaining) = onlinePlugins.partition { onlineData ->
                 val norm = onlineData.plugin.internalName
                     .removeSuffix("Provider")
                     .removeSuffix("provider")
@@ -591,22 +631,30 @@ object PluginManager {
                 PD_STARTER_PRIORITY.any { norm.contains(it) || onlineData.plugin.name.lowercase().contains(it) }
             }
 
+            // Load Indian-language and core repos first before generic global ones
+            val remainingPlugins = rawRemaining.sortedByDescending { onlineData ->
+                val lang = onlineData.plugin.language?.trim()?.lowercase() ?: ""
+                if (lang in PD_INDIAN_LANGUAGES) 1 else 0
+            }
+
             if (starterPlugins.isNotEmpty()) {
                 starterPlugins.amap { onlineData ->
-                    if (installOrLoadOnlinePlugin(activity, onlineData, downloadSemaphore)) {
+                    if (installOrLoadOnlinePlugin(activity, onlineData, downloadSemaphore, shouldLoadPlugin = true)) {
                         synchronized(downloaded) {
                             downloaded.add(onlineData.plugin.name)
                         }
                     }
                 }
-                pickAndPersistStarterHomeIfNeeded()
+                safe { pickAndPersistStarterHomeIfNeeded() }
                 loadedOnlinePlugins = true
-                afterPluginsLoadedEvent.invoke(true)
-                reloadHomeEvent.invoke(true)
+                safe { afterPluginsLoadedEvent.invoke(true) }
+                safe { reloadHomeEvent.invoke(true) }
             }
 
             remainingPlugins.amap { onlineData ->
-                if (installOrLoadOnlinePlugin(activity, onlineData, downloadSemaphore)) {
+                val loadedCount = synchronized(plugins) { plugins.size }
+                val shouldLoad = loadedCount < PD_MAX_AUTO_LOAD_PLUGINS
+                if (installOrLoadOnlinePlugin(activity, onlineData, downloadSemaphore, shouldLoadPlugin = shouldLoad)) {
                     synchronized(downloaded) {
                         downloaded.add(onlineData.plugin.name)
                     }
@@ -615,15 +663,20 @@ object PluginManager {
 
             if (downloaded.isNotEmpty()) {
                 setKey(PD_PREBUILT_PLUGINS_SEEDED_KEY, true)
-                pickAndPersistStarterHomeIfNeeded()
+                safe { pickAndPersistStarterHomeIfNeeded() }
                 main {
-                    val uitext = txt(R.string.plugins_downloaded, downloaded.size)
-                    createNotification(activity, uitext, downloaded)
+                    safe {
+                        val uitext = txt(R.string.plugins_downloaded, downloaded.size)
+                        createNotification(activity, uitext, downloaded)
+                    }
                 }
                 loadedOnlinePlugins = true
-                afterPluginsLoadedEvent.invoke(false)
-                reloadHomeEvent.invoke(false)
+                safe { afterPluginsLoadedEvent.invoke(false) }
+                safe { reloadHomeEvent.invoke(false) }
             }
+        } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
+            logError(t)
         } finally {
             isSeedingPrebuiltPlugins = false
         }
@@ -648,17 +701,25 @@ object PluginManager {
     suspend fun ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(context: Context) {
         assertNonRecursiveCallstack()
 
-        // Throttle background DEX loading to keep Home UI & scrolling butter-smooth.
-        val loadSemaphore = Semaphore(2)
+        // Serialize background DEX loading to keep Home UI smooth and avoid ART/ClassLoader crashes.
         (getPluginsOnline()).toList().amap { pluginData ->
-            if (plugins.containsKey(pluginData.filePath)) return@amap
-            loadSemaphore.withPermit {
-                loadPlugin(
-                    context,
-                    File(pluginData.filePath),
-                    pluginData
-                )
-                kotlinx.coroutines.yield()
+            val skipLoad = synchronized(plugins) {
+                plugins.containsKey(pluginData.filePath) || plugins.size >= PD_MAX_AUTO_LOAD_PLUGINS + 15
+            }
+            if (skipLoad) return@amap
+            try {
+                dexLoadSemaphore.withPermit {
+                    if (synchronized(plugins) { plugins.containsKey(pluginData.filePath) }) return@withPermit
+                    loadPlugin(
+                        context,
+                        File(pluginData.filePath),
+                        pluginData
+                    )
+                    kotlinx.coroutines.yield()
+                }
+            } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
+                logError(t)
             }
         }
     }
@@ -978,17 +1039,20 @@ object PluginManager {
             )
 
             return if (loadPlugin) {
-                unloadPlugin(file.absolutePath)
-                loadPlugin(
-                    activity,
-                    newFile,
-                    data
-                )
+                dexLoadSemaphore.withPermit {
+                    unloadPlugin(file.absolutePath)
+                    loadPlugin(
+                        activity,
+                        newFile,
+                        data
+                    )
+                }
             } else {
                 setPluginData(data)
                 true
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             logError(e)
             return false
         }

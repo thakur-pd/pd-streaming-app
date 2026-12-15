@@ -65,11 +65,11 @@ lifecycleViewmodelCompose = "2.11.0"
 jvmTarget = "11"
 jdkToolchain = "17"
 minSdk = "23"
-compileSdk = "37"
-targetSdk = "36"
+compileSdk = "36"
+targetSdk = "35"
 
-versionCode = "73"
-versionName = "4.9.1"
+versionCode = "74"
+versionName = "4.9.2"
 
 [libraries]
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
