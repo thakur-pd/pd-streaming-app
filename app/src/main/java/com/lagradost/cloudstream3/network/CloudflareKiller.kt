@@ -125,7 +125,8 @@ class CloudflareKiller : Interceptor {
                 // Cannot use okhttp (i think intercepting cookies fails which causes the issues)
                 useOkhttp = false,
                 // Match every url for the requestCallBack
-                additionalUrls = listOf(Regex("."))
+                additionalUrls = listOf(Regex(".")),
+                timeout = 12_000L
             ).resolveUsingWebView(
                 url
             ) {

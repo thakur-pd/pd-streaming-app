@@ -269,6 +269,10 @@ class GeneratorPlayer : FullScreenPlayer() {
         if (player.getIsPlaying()) {
             viewModel.forceClearCache = false
         } else if (currentPlayerStatus == CSPlayerLoading.IsPaused) {
+            if (autoNextEpisodeJob?.isActive == true) {
+                declinedAutoNextEpisode = true
+                cancelAutoNextEpisodeCountdown()
+            }
             if (autoSkipJob?.isActive == true) {
                 declinedTimestamp = shownTimestamp
                 cancelAutoSkipCountdown()
@@ -1716,6 +1720,7 @@ class GeneratorPlayer : FullScreenPlayer() {
     }
 
     override fun nextEpisode() {
+        cancelAutoNextEpisodeCountdown()
         if (viewModel.hasNextEpisode() == true) {
             isNextEpisode = true
             releasePlayer()
@@ -1724,6 +1729,7 @@ class GeneratorPlayer : FullScreenPlayer() {
     }
 
     override fun prevEpisode() {
+        cancelAutoNextEpisodeCountdown()
         if (viewModel.hasPrevEpisode() == true) {
             isNextEpisode = true
             releasePlayer()
@@ -1754,6 +1760,7 @@ class GeneratorPlayer : FullScreenPlayer() {
     }
 
     override fun onDestroy() {
+        cancelAutoNextEpisodeCountdown()
         ResultFragment.updateUI()
         currentVerifyLink?.cancel()
         super.onDestroy()
@@ -1762,6 +1769,45 @@ class GeneratorPlayer : FullScreenPlayer() {
     var maxEpisodeSet: Int? = null
     var hasRequestedStamps: Boolean = false
     private var lastRecordedPosition: Long = 0L
+    private var autoNextEpisodeJob: Job? = null
+    private var declinedAutoNextEpisode: Boolean = false
+
+    private fun cancelAutoNextEpisodeCountdown() {
+        autoNextEpisodeJob?.cancel()
+        autoNextEpisodeJob = null
+        playerBinding?.playerSkipEpisode?.setText(R.string.next_episode)
+    }
+
+    private fun startAutoNextEpisodeCountdownIfNeeded(position: Long, duration: Long) {
+        if (declinedAutoNextEpisode) return
+        if (autoNextEpisodeJob?.isActive == true) return
+        if (viewModel.hasNextEpisode() != true) return
+        if (duration <= 60_000L || position < duration - 12_000L) return
+        if (currentPlayerStatus == CSPlayerLoading.IsPaused) return
+        val ctx = context ?: return
+        if (!AppSettings(ctx).player.autoPlayEnabled.get()) return
+
+        autoNextEpisodeJob = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                playerBinding?.playerSkipEpisode?.isVisible = true
+                for (sec in 5 downTo 1) {
+                    if (currentPlayerStatus == CSPlayerLoading.IsPaused || declinedAutoNextEpisode) {
+                        cancelAutoNextEpisodeCountdown()
+                        return@launch
+                    }
+                    playerBinding?.playerSkipEpisode?.text = "Next Ep (${sec}s)"
+                    delay(1000.milliseconds)
+                }
+                if (!declinedAutoNextEpisode && currentPlayerStatus != CSPlayerLoading.IsPaused && viewModel.hasNextEpisode() == true) {
+                    nextEpisode()
+                }
+            } finally {
+                if (autoNextEpisodeJob?.isActive != true) {
+                    playerBinding?.playerSkipEpisode?.setText(R.string.next_episode)
+                }
+            }
+        }
+    }
 
     override fun playerPositionChanged(position: Long, duration: Long) {
         shownTimestamp?.let { shown ->
@@ -1774,9 +1820,11 @@ class GeneratorPlayer : FullScreenPlayer() {
         }
 
         if (position < lastRecordedPosition - 1000L) {
-            // User sought backwards: allow auto-skip to trigger again
+            // User sought backwards: allow auto-skip & auto-next to trigger again
             declinedTimestamp = null
             shownTimestamp = null
+            declinedAutoNextEpisode = false
+            cancelAutoNextEpisodeCountdown()
         } else {
             declinedTimestamp?.let { declined ->
                 if (position >= declined.timestamp.endMs || position < declined.timestamp.startMs) {
@@ -1834,16 +1882,22 @@ class GeneratorPlayer : FullScreenPlayer() {
                     }
                 }
 
-                if (meta.tvType.isAnimeOp()) isOpVisible = percentage < SKIP_OP_VIDEO_PERCENTAGE
+                if (meta.tvType.isAnimeOp()) {
+                    isOpVisible = percentage < SKIP_OP_VIDEO_PERCENTAGE
+                } else if (!meta.tvType.isLiveStream() && position in 5_000L..210_000L && percentage < 12) {
+                    isOpVisible = true
+                }
             }
         }
 
         playerBinding?.playerSkipOp?.isVisible = isOpVisible
 
+        startAutoNextEpisodeCountdownIfNeeded(position, duration)
+
         when {
             isLayout(PHONE) ->
                 playerBinding?.playerSkipEpisode?.isVisible =
-                    !isOpVisible && viewModel.hasNextEpisode() == true
+                    (autoNextEpisodeJob?.isActive == true) || (!isOpVisible && viewModel.hasNextEpisode() == true)
 
             else -> {
                 val hasNextEpisode = viewModel.hasNextEpisode() == true
@@ -2236,8 +2290,11 @@ class GeneratorPlayer : FullScreenPlayer() {
     }
 
     override fun onPlayerInteraction() {
-        // The user wants manual control: stop the countdown and decline
-        // the currently shown timestamp if the countdown was active
+        // The user wants manual control: stop any active countdown
+        if (autoNextEpisodeJob?.isActive == true) {
+            declinedAutoNextEpisode = true
+            cancelAutoNextEpisodeCountdown()
+        }
         if (autoSkipJob?.isActive == true) {
             declinedTimestamp = shownTimestamp
             cancelAutoSkipCountdown()

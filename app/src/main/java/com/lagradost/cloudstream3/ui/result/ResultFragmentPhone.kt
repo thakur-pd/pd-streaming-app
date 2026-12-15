@@ -82,7 +82,9 @@ import com.lagradost.cloudstream3.utils.BackPressedCallbackHelper.attachBackPres
 import com.lagradost.cloudstream3.utils.BackPressedCallbackHelper.detachBackPressedCallback
 import com.lagradost.cloudstream3.utils.BatteryOptimizationChecker.openBatteryOptimizationSettings
 import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
+import com.lagradost.cloudstream3.utils.DataStoreHelper
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.ImageLoader.loadImage
 import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showBottomDialog
 import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showBottomDialogInstant
@@ -828,33 +830,92 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                     }
 
                     resultBatchDownloadButton.setOnClickListener { view ->
-                        val episodeStart =
-                            episodes.value.firstOrNull()?.episode ?: return@setOnClickListener
-                        val episodeEnd =
-                            episodes.value.lastOrNull()?.episode ?: return@setOnClickListener
+                        val allEpisodes = episodes.value
+                        if (allEpisodes.isEmpty()) return@setOnClickListener
+                        val ctx = view.context
 
-                        val episodeRange = if (episodeStart == episodeEnd) {
-                            episodeStart.toString()
-                        } else {
-                            txt(
-                                R.string.episodes_range,
-                                episodeStart,
-                                episodeEnd
-                            ).asString(view.context)
+                        fun askBatchQualityAndQueue(selectedEpisodes: List<ResultEpisode>) {
+                            if (selectedEpisodes.isEmpty()) {
+                                showToast("No episodes selected", Toast.LENGTH_SHORT)
+                                return
+                            }
+                            val qualityOptions = listOf(
+                                "Best Available (Auto)" to null,
+                                "4K (2160p)" to Qualities.P2160.value,
+                                "1080p Full HD" to Qualities.P1080.value,
+                                "720p HD" to Qualities.P720.value,
+                                "480p SD" to Qualities.P480.value,
+                                "360p (Data Saver)" to Qualities.P360.value
+                            )
+                            val (baseFile, path) = ctx.getBasePath()
+                            if (path == null && baseFile == null) {
+                                requirePathForActions(selectedEpisodes.map { ACTION_DOWNLOAD_EPISODE to it })
+                                return
+                            }
+                            AlertDialog.Builder(ctx, R.style.AlertDialogCustom)
+                                .setTitle("Select Quality (${selectedEpisodes.size} parts)")
+                                .setItems(qualityOptions.map { it.first }.toTypedArray()) { _, which ->
+                                    val chosenQuality = qualityOptions[which].second
+                                    viewModel.queueBatchDownloads(selectedEpisodes, chosenQuality)
+                                }
+                                .setNegativeButton(R.string.cancel, null)
+                                .show()
                         }
 
-                        val rangeMessage = txt(
-                            R.string.download_episode_range,
-                            episodeRange
-                        ).asString(view.context)
-
-                        AlertDialog.Builder(view.context, R.style.AlertDialogCustom)
-                            .setTitle(R.string.download_all)
-                            .setMessage(rangeMessage)
-                            .setPositiveButton(R.string.yes) { _, _ ->
-                                requirePathForActions(episodes.value.map { ACTION_DOWNLOAD_EPISODE to it })
+                        fun showMultiSelectEpisodesDialog() {
+                            val labels = allEpisodes.map { ep ->
+                                val sPrefix = ep.season?.let { s -> "S$s:" } ?: ""
+                                val titleSuffix = ep.name?.takeIf { it.isNotBlank() }?.let { " - $it" } ?: ""
+                                "${sPrefix}Ep ${ep.episode}$titleSuffix"
+                            }.toTypedArray()
+                            val checked = BooleanArray(allEpisodes.size) { true }
+                            val dialog = AlertDialog.Builder(ctx, R.style.AlertDialogCustom)
+                                .setTitle("Select Episodes / Parts")
+                                .setMultiChoiceItems(labels, checked) { _, index, isChecked ->
+                                    checked[index] = isChecked
+                                }
+                                .setPositiveButton("Next (Quality)") { _, _ ->
+                                    val selected = allEpisodes.filterIndexed { idx, _ -> checked[idx] }
+                                    askBatchQualityAndQueue(selected)
+                                }
+                                .setNeutralButton("Toggle All", null)
+                                .setNegativeButton(R.string.cancel, null)
+                                .create()
+                            dialog.show()
+                            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
+                                val selectAll = checked.any { !it }
+                                val listView = dialog.listView
+                                for (i in checked.indices) {
+                                    checked[i] = selectAll
+                                    listView?.setItemChecked(i, selectAll)
+                                }
                             }
-                            .setNegativeButton(R.string.cancel) { _, _ -> }.show()
+                        }
+
+                        val episodeStart = allEpisodes.firstOrNull()?.episode ?: return@setOnClickListener
+                        val episodeEnd = allEpisodes.lastOrNull()?.episode ?: return@setOnClickListener
+                        val modes = arrayOf(
+                            "Download All (${allEpisodes.size} parts: Ep $episodeStart-$episodeEnd)",
+                            "Select Episodes / Parts (MovieBox Style)",
+                            "Download Unwatched Episodes Only"
+                        )
+                        AlertDialog.Builder(ctx, R.style.AlertDialogCustom)
+                            .setTitle("Batch Download")
+                            .setItems(modes) { _, which ->
+                                when (which) {
+                                    0 -> askBatchQualityAndQueue(allEpisodes)
+                                    1 -> showMultiSelectEpisodesDialog()
+                                    2 -> {
+                                        val unwatched = allEpisodes.filter { ep ->
+                                            val pos = DataStoreHelper.getViewPos(ep.id)
+                                            pos == null || pos.duration <= 0L || (pos.position * 100L / pos.duration) < 85L
+                                        }
+                                        askBatchQualityAndQueue(unwatched)
+                                    }
+                                }
+                            }
+                            .setNegativeButton(R.string.cancel, null)
+                            .show()
                     }
                 }
             }
@@ -905,11 +966,7 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                         context?.let { openBatteryOptimizationSettings(it) }
 
                         when (click.action) {
-                            DOWNLOAD_ACTION_DOWNLOAD -> {
-                                requirePathForActions(listOf(ACTION_DOWNLOAD_EPISODE to ep))
-                            }
-
-                            DOWNLOAD_ACTION_LONG_CLICK -> {
+                            DOWNLOAD_ACTION_DOWNLOAD, DOWNLOAD_ACTION_LONG_CLICK -> {
                                 requirePathForActions(listOf(ACTION_DOWNLOAD_MIRROR to ep))
                             }
 

@@ -25,6 +25,11 @@ class WebviewFragment : BaseFragment<FragmentWebviewBinding>(
             findNavController().popBackStack()
         }
 
+        binding.webviewCloseBtn.setOnClickListener {
+            binding.webView.stopLoading()
+            findNavController().popBackStack()
+        }
+
         binding.webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
                 view: WebView?,

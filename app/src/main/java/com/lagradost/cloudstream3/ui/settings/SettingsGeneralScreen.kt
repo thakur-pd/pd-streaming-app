@@ -2,8 +2,10 @@ package com.lagradost.cloudstream3.ui.settings
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.EditText
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,12 +29,15 @@ import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.insecureApp
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.network.initClient
+import com.lagradost.cloudstream3.providers.PdLiveTvProvider
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen.launchSafe
 import com.lagradost.cloudstream3.ui.settings.SettingsProvidersScreen.toStringRes
 import com.lagradost.cloudstream3.utils.BatteryOptimizationChecker.isAppRestricted
 import com.lagradost.cloudstream3.utils.BatteryOptimizationChecker.showRequestIgnoreBatteryOptDialog
+import com.lagradost.cloudstream3.utils.DataStoreHelper
 import com.lagradost.cloudstream3.utils.SubtitleHelper.fromTagToLanguageName
 import com.lagradost.cloudstream3.utils.SubtitleHelper.getNameNextToFlagEmoji
+import com.lagradost.cloudstream3.utils.UIHelper.navigate
 import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream4.compose.ActionDialog
 import com.lagradost.cloudstream4.compose.PHONE
@@ -87,6 +92,7 @@ object SettingsGeneralScreen : SearchableSettings {
         //val downloadPath by settings.general.downloadPath.collectAsState()
 
         var isBatteryShown by remember { mutableStateOf(false) }
+        var customIptvUrl by remember { mutableStateOf(PdLiveTvProvider.getCustomPlaylistUrl() ?: "") }
         val context = LocalContext.current
 
         if (isBatteryShown) {
@@ -251,6 +257,49 @@ object SettingsGeneralScreen : SearchableSettings {
                         icon = painterResource(R.drawable.wifi_proxy_24px),
                         preference = settings.general.jsdelivrProxy
                     )
+                )
+            ),
+
+            Preference.PreferenceGroup(
+                title = "Live TV & IPTV (M3U)",
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.TextPreference(
+                        title = "Custom M3U / IPTV Playlist URL",
+                        subtitle = customIptvUrl.ifBlank { "Built-in India FTA, Sports, News & Movies active (Tap to add custom .m3u)" },
+                        icon = painterResource(R.drawable.ic_baseline_public_24),
+                        onClick = {
+                            val input = EditText(context).apply {
+                                hint = "https://example.com/playlist.m3u8"
+                                setText(customIptvUrl)
+                            }
+                            AlertDialog.Builder(context, R.style.AlertDialogCustom)
+                                .setTitle("IPTV M3U / M3U8 URL")
+                                .setView(input)
+                                .setPositiveButton("Save") { _, _ ->
+                                    val newUrl = input.text?.toString()?.trim().orEmpty()
+                                    PdLiveTvProvider.setCustomPlaylistUrl(newUrl)
+                                    customIptvUrl = newUrl
+                                    showToast("IPTV playlist updated")
+                                }
+                                .setNeutralButton("Clear") { _, _ ->
+                                    PdLiveTvProvider.setCustomPlaylistUrl(null)
+                                    customIptvUrl = ""
+                                    showToast("Custom IPTV cleared")
+                                }
+                                .setNegativeButton(R.string.cancel, null)
+                                .show()
+                        }
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = "Open Live TV & Cricket",
+                        subtitle = "Switch Home to PD Live TV & IPTV channels now",
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                        onClick = {
+                            DataStoreHelper.currentHomePage = PdLiveTvProvider.PROVIDER_NAME
+                            com.lagradost.cloudstream3.MainActivity.reloadHomeEvent.invoke(true)
+                            activity?.navigate(R.id.navigation_home)
+                        }
+                    ),
                 )
             ),
 

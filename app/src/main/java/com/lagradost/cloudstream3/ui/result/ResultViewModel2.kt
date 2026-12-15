@@ -3,6 +3,7 @@ package com.lagradost.cloudstream3.ui.result
 import android.app.Activity
 import android.content.Context
 import android.content.DialogInterface
+import android.text.format.Formatter
 import android.util.Log
 import android.widget.Toast
 import androidx.annotation.MainThread
@@ -1220,6 +1221,25 @@ class ResultViewModel2 : ViewModel() {
         }
     }
 
+    private fun formatDownloadLinkLabel(
+        ctx: Context?,
+        link: ExtractorLink,
+        sizeBytes: Long?
+    ): UiText {
+        val qualStr = Qualities.getStringByInt(link.quality).ifBlank { "Auto" }
+        val sizeStr = when {
+            sizeBytes != null && sizeBytes > 0L && ctx != null -> Formatter.formatShortFileSize(ctx, sizeBytes)
+            link.type == ExtractorLinkType.M3U8 -> "HLS"
+            else -> null
+        }
+        val label = if (sizeStr != null) {
+            "[$qualStr] ${link.name} • $sizeStr"
+        } else {
+            "[$qualStr] ${link.name}"
+        }
+        return txt(label)
+    }
+
     private var currentLoadLinkJob: Job? = null
     private fun acquireSingleLink(
         result: ResultEpisode,
@@ -1228,21 +1248,65 @@ class ResultViewModel2 : ViewModel() {
         isCasting: Boolean = false,
         callback: (Pair<LinkLoadingResult, Int>) -> Unit
     ) {
-        // TODO Add skip loading here
         loadLinks(result, isVisible = true, sourceTypes, isCasting = isCasting) { links ->
-            // Could not find a better way to do this
-            //val context = CloudStreamApp.context
+            val ctx = context
+            val isDownloadMode = sourceTypes == LOADTYPE_INAPP_DOWNLOAD
+            val orderedLinks = if (isDownloadMode) {
+                links.links.sortedWith(
+                    compareByDescending<ExtractorLink> { it.quality }
+                        .thenByDescending { it.type == ExtractorLinkType.VIDEO }
+                )
+            } else {
+                links.links
+            }
+            val orderedResult = links.copy(links = orderedLinks)
+            val optionLabels = if (isDownloadMode && orderedLinks.isNotEmpty()) {
+                orderedLinks.take(25).amap { link ->
+                    val sizeBytes = kotlinx.coroutines.withTimeoutOrNull(2500L) {
+                        try {
+                            link.getVideoSize(2L)
+                        } catch (_: Throwable) {
+                            null
+                        }
+                    }
+                    formatDownloadLinkLabel(ctx, link, sizeBytes)
+                } + orderedLinks.drop(25).map { link ->
+                    formatDownloadLinkLabel(ctx, link, null)
+                }
+            } else {
+                orderedLinks.map { formatDownloadLinkLabel(ctx, it, null) }
+            }
             postPopup(
                 text,
-                links.links.map { txt("${it.name} ${Qualities.getStringByInt(it.quality)}") }
-                /*.amap {
-                val size =
-                    it.getVideoSize()?.let { size -> " " + formatFileSize(context, size) } ?: ""
-                txt("${it.name} ${Qualities.getStringByInt(it.quality)}$size")
-                }*/) {
-                callback.invoke(links to (it ?: return@postPopup))
+                optionLabels
+            ) {
+                callback.invoke(orderedResult to (it ?: return@postPopup))
             }
         }
+    }
+
+    fun queueBatchDownloads(episodes: List<ResultEpisode>, preferredQuality: Int?) {
+        val response = currentResponse ?: return
+        if (episodes.isEmpty()) return
+        ioSafe {
+            episodes.forEach { ep ->
+                DownloadQueueManager.addToQueue(
+                    DownloadObjects.DownloadQueueItem(
+                        ep,
+                        response.isMovie(),
+                        response.name,
+                        response.type,
+                        response.posterUrl,
+                        response.apiName,
+                        response.getId(),
+                        response.url,
+                        preferredQuality = preferredQuality
+                    ).toWrapper()
+                )
+            }
+        }
+        val qualLabel = preferredQuality?.let { Qualities.getStringByInt(it) }?.takeIf { it.isNotBlank() } ?: "Best"
+        showToast("Queued ${episodes.size} downloads ($qualLabel)", Toast.LENGTH_SHORT)
     }
 
     private fun acquireSingleSubtitle(

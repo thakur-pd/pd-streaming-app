@@ -171,17 +171,7 @@ class EpisodeAdapter(
                         ), null
                     ) {
                         when (it.action) {
-                            DOWNLOAD_ACTION_DOWNLOAD -> {
-                                clickCallback.invoke(
-                                    EpisodeClickEvent(
-                                        position,
-                                        ACTION_DOWNLOAD_EPISODE,
-                                        item
-                                    )
-                                )
-                            }
-
-                            DOWNLOAD_ACTION_LONG_CLICK -> {
+                            DOWNLOAD_ACTION_DOWNLOAD, DOWNLOAD_ACTION_LONG_CLICK -> {
                                 clickCallback.invoke(
                                     EpisodeClickEvent(
                                         position,
@@ -392,17 +382,7 @@ class EpisodeAdapter(
                         ), null
                     ) {
                         when (it.action) {
-                            DOWNLOAD_ACTION_DOWNLOAD -> {
-                                clickCallback.invoke(
-                                    EpisodeClickEvent(
-                                        position,
-                                        ACTION_DOWNLOAD_EPISODE,
-                                        item
-                                    )
-                                )
-                            }
-
-                            DOWNLOAD_ACTION_LONG_CLICK -> {
+                            DOWNLOAD_ACTION_DOWNLOAD, DOWNLOAD_ACTION_LONG_CLICK -> {
                                 clickCallback.invoke(
                                     EpisodeClickEvent(
                                         position,

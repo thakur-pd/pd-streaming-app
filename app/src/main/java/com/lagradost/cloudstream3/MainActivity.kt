@@ -93,6 +93,7 @@ import com.lagradost.cloudstream3.plugins.PluginManager
 import com.lagradost.cloudstream3.plugins.PluginManager.___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins
 import com.lagradost.cloudstream3.plugins.PluginManager.loadSinglePlugin
 import com.lagradost.cloudstream3.plugins.RepositoryManager
+import com.lagradost.cloudstream3.providers.PdLiveTvProvider
 import com.lagradost.cloudstream3.receivers.VideoDownloadRestartReceiver
 import com.lagradost.cloudstream3.services.SubscriptionWorkManager
 import com.lagradost.cloudstream3.syncproviders.AccountManager
@@ -850,6 +851,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         ioSafe {
             pluginsLock.withLock {
                 allProviders.withLock {
+                    if (allProviders.none { it is PdLiveTvProvider }) {
+                        allProviders.add(PdLiveTvProvider())
+                    }
                     // Load cloned sites after plugins have been loaded since clones depend on plugins.
                     try {
                         getKey<Array<SettingsGeneral.CustomSite>>(USER_PROVIDER_API)?.let { list ->
@@ -1722,6 +1726,11 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
         ioSafe {
             safe {
+                allProviders.withLock {
+                    if (allProviders.none { it is PdLiveTvProvider }) {
+                        allProviders.add(PdLiveTvProvider())
+                    }
+                }
                 initAll()
                 // No duplicates (which can happen by registerMainAPI)
                 val uniqueApis = allProviders.withLock { allProviders.distinctBy { it } }

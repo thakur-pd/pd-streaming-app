@@ -2245,10 +2245,23 @@ object VideoDownloadManager {
                 )
             }
 
-            val sortedLinks = resolvedLinks.sortedBy { link ->
-                // Negative, because the highest priority should be first
-                -getLinkPriority(profile.id, link)
-            }
+            val targetQuality = downloadItem.preferredQuality?.takeIf { it > 0 }
+            val sortedLinks = resolvedLinks.sortedWith(
+                compareBy<ExtractorLink> { link ->
+                    if (targetQuality == null) 0
+                    else when {
+                        link.quality == targetQuality -> 0
+                        link.quality in 1..targetQuality -> 1
+                        link.quality > targetQuality -> 2
+                        else -> 3
+                    }
+                }.thenBy { link ->
+                    if (targetQuality == null) 0 else kotlin.math.abs(link.quality - targetQuality)
+                }.thenBy { link ->
+                    // Negative, because the highest priority should be first
+                    -getLinkPriority(profile.id, link)
+                }
+            )
 
             downloadEpisodeWithLinks(
                 sortedLinks,
