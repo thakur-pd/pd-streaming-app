@@ -603,7 +603,12 @@ object PluginManager {
             if (prebuiltRepos.isEmpty()) return
 
             prebuiltRepos.forEach { repo ->
-                safe { RepositoryManager.addRepository(repo) }
+                try {
+                    RepositoryManager.addRepository(repo)
+                } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) throw t
+                    logError(t)
+                }
             }
 
             val onlinePlugins = prebuiltRepos.amap { repo ->
