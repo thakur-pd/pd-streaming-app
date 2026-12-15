@@ -3,14 +3,21 @@
   <h1>Pd Stream</h1>
   <p><b>Netflix Black &amp; Red Liquid Glass Streaming App for Android Phone &amp; Android TV</b></p>
   <p><b>Made by PD Bhai ❤️❤️</b></p>
+  <p>
+    <a href="https://pd.bhai-stream.workers.dev/"><b>🌐 Official Download Website (Cloudflare)</b></a>
+    &nbsp;•&nbsp;
+    <a href="https://t.me/krishna8602pd"><b>💬 Telegram Support (@krishna8602pd)</b></a>
+  </p>
 </div>
 
 ---
 
 ## Download
 
-- **Latest Release (Phone & Android TV APKs)**: [Download Pd Stream APK](https://github.com/thakur-pd/pd-streaming-app/releases/latest)
-- **Official Download Portal**: https://pd.bhai-stream.workers.dev/
+- **Official Cloudflare Download Website (Pd Stream Phone, TV & Pd Music)**: https://pd.bhai-stream.workers.dev/
+- **Phone APK (v3.3.0)**: https://github.com/thakur-pd/pd-streaming-app/releases/download/v3.3.0/Pd-Stream-Phone-v3.3.0.apk
+- **Android TV APK (v3.3.0)**: https://github.com/thakur-pd/pd-streaming-app/releases/download/v3.3.0/Pd-Stream-TV-v3.3.0.apk
+- **All Releases**: https://github.com/thakur-pd/pd-streaming-app/releases/latest
 
 ---
 
@@ -27,11 +34,12 @@
 
 ## Contact & Support
 
+- **Download Website**: https://pd.bhai-stream.workers.dev/
 - **Telegram Support**: [@krishna8602pd](https://t.me/krishna8602pd)
 - **Bug Reports & Requests**: [GitHub Issues](https://github.com/thakur-pd/pd-streaming-app/issues)
 
 ---
 
 <div align="center">
-  <p><b>Made by PD Bhai ❤️❤️</b></p>
+  <p><b>Made by PD Bhai ❤️❤️</b> • <a href="https://pd.bhai-stream.workers.dev/">pd.bhai-stream.workers.dev</a></p>
 </div>

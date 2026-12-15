@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Official Download Website (Pd Stream & Pd Music)
+    url: https://pd.bhai-stream.workers.dev/
+    about: Download latest APKs for Android Phone, Android TV, and Pd Music.
   - name: Telegram Support (@krishna8602pd)
     url: https://t.me/krishna8602pd
     about: Contact PD Bhai on Telegram for support, feedback, or help.
